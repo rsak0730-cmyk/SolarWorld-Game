@@ -35,6 +35,12 @@ func _initialize() -> void:
 		"smelter": _smelter,
 		"mill": _mill,
 		"oven": _oven,
+		"sunfowl": _sunfowl,
+		"skydeer": _skydeer,
+		"npc_mira": _npc_mira,
+		"npc_odo": _npc_odo,
+		"npc_sena": _npc_sena,
+		"npc_taro": _npc_taro,
 	}
 	var failed: int = 0
 	for id in builders:
@@ -112,6 +118,11 @@ func _setup_palette() -> void:
 	_mat("glow", Color(1.0, 0.55, 0.18), 0.0, 0.5, Color(1.0, 0.45, 0.12), 1.6)
 	_mat("glow_green", Color(0.55, 0.95, 0.45), 0.0, 0.4, Color(0.45, 0.95, 0.35), 1.2)
 	_mat("glow_warm", Color(1.0, 0.86, 0.50), 0.0, 0.4, Color(1.0, 0.80, 0.40), 1.2)
+	_mat("skin", Color(0.86, 0.66, 0.50), 0.0, 0.8)
+	_mat("skin_dark", Color(0.56, 0.39, 0.27), 0.0, 0.8)
+	_mat("hair", Color(0.20, 0.14, 0.10), 0.0, 0.9)
+	_mat("fur", Color(0.68, 0.50, 0.34), 0.0, 0.95)
+	_mat("fur_light", Color(0.90, 0.82, 0.68), 0.0, 0.95)
 
 
 # --- Part helpers -----------------------------------------------------------
@@ -405,6 +416,103 @@ func _mill() -> Node3D:
 		sail.rotation_degrees = Vector3(0, 0, rad_to_deg(a))
 		sail.position = d * 1.3 + side * 0.2 + Vector3(0, 0, 0.04)
 	return m
+
+
+func _sunfowl() -> Node3D:
+	var m: Node3D = Node3D.new()
+	var body: MeshInstance3D = _sph(m, "Body", 0.34, 0.55, Vector3(0, 0.44, 0), _mats["cream"], Vector3.ZERO, 9, 5)
+	body.scale = Vector3(0.85, 0.95, 1.25)
+	_sph(m, "Head", 0.2, 0.36, Vector3(0, 0.74, 0.38), _mats["cream"], Vector3.ZERO, 8, 4)
+	_cone(m, "Beak", 0.07, 0.2, Vector3(0, 0.72, 0.6), _mats["gold"], Vector3(90, 0, 0), 6)
+	_box(m, "Comb", Vector3(0.05, 0.13, 0.2), Vector3(0, 0.94, 0.36), _mats["berry"])
+	_sph(m, "Wattle", 0.05, 0.1, Vector3(0, 0.64, 0.55), _mats["berry"], Vector3.ZERO, 6, 3)
+	_sph(m, "EyeL", 0.03, 0.06, Vector3(-0.11, 0.79, 0.5), _mats["metal_dark"], Vector3.ZERO, 5, 3)
+	_sph(m, "EyeR", 0.03, 0.06, Vector3(0.11, 0.79, 0.5), _mats["metal_dark"], Vector3.ZERO, 5, 3)
+	_box(m, "WingL", Vector3(0.08, 0.24, 0.36), Vector3(-0.3, 0.46, -0.02), _mats["plank"], Vector3(0, 0, 8))
+	_box(m, "WingR", Vector3(0.08, 0.24, 0.36), Vector3(0.3, 0.46, -0.02), _mats["plank"], Vector3(0, 0, -8))
+	for i in 3:
+		_box(m, "Tail%d" % i, Vector3(0.07, 0.3, 0.12), Vector3(-0.1 + float(i) * 0.1, 0.62 - 0.02 * float(i), -0.42), _mats["paint_teal" if i == 1 else "leaf"], Vector3(-32, 0, -14 + float(i) * 14))
+	_cyl(m, "LegL", 0.025, 0.025, 0.24, Vector3(-0.12, 0.16, 0.02), _mats["brass"], Vector3.ZERO, 5)
+	_cyl(m, "LegR", 0.025, 0.025, 0.24, Vector3(0.12, 0.16, 0.02), _mats["brass"], Vector3.ZERO, 5)
+	_box(m, "FootL", Vector3(0.13, 0.03, 0.2), Vector3(-0.12, 0.03, 0.06), _mats["brass"])
+	_box(m, "FootR", Vector3(0.13, 0.03, 0.2), Vector3(0.12, 0.03, 0.06), _mats["brass"])
+	return m
+
+
+func _skydeer() -> Node3D:
+	var m: Node3D = Node3D.new()
+	var leg_pos: Array = [Vector3(-0.22, 0, 0.5), Vector3(0.22, 0, 0.5), Vector3(-0.22, 0, -0.5), Vector3(0.22, 0, -0.5)]
+	for i in leg_pos.size():
+		var p: Vector3 = leg_pos[i]
+		_cyl(m, "Leg%d" % i, 0.055, 0.045, 0.72, p + Vector3(0, 0.36, 0), _mats["wood_dark"], Vector3.ZERO, 6)
+		_cyl(m, "Hoof%d" % i, 0.07, 0.07, 0.1, p + Vector3(0, 0.05, 0), _mats["metal_dark"], Vector3.ZERO, 6)
+	_capsule(m, "Body", 0.32, 1.2, Vector3(0, 0.95, 0), _mats["fur"], Vector3(90, 0, 0))
+	_cyl(m, "Neck", 0.13, 0.18, 0.6, Vector3(0, 1.28, 0.62), _mats["fur_light"], Vector3(24, 0, 0), 7)
+	_sph(m, "Head", 0.19, 0.38, Vector3(0, 1.6, 0.84), _mats["fur_light"], Vector3.ZERO, 8, 4)
+	_sph(m, "Muzzle", 0.1, 0.2, Vector3(0, 1.53, 1.02), _mats["cream"], Vector3.ZERO, 6, 3)
+	_sph(m, "Nose", 0.04, 0.08, Vector3(0, 1.54, 1.11), _mats["wood_dark"], Vector3.ZERO, 5, 3)
+	_box(m, "EarL", Vector3(0.07, 0.18, 0.05), Vector3(-0.16, 1.78, 0.76), _mats["fur_light"], Vector3(0, 0, 28))
+	_box(m, "EarR", Vector3(0.07, 0.18, 0.05), Vector3(0.16, 1.78, 0.76), _mats["fur_light"], Vector3(0, 0, -28))
+	_cyl(m, "AntlerL", 0.022, 0.035, 0.52, Vector3(-0.16, 1.98, 0.74), _mats["gold"], Vector3(0, 0, 22), 5)
+	_cyl(m, "AntlerR", 0.022, 0.035, 0.52, Vector3(0.16, 1.98, 0.74), _mats["gold"], Vector3(0, 0, -22), 5)
+	_box(m, "TineL", Vector3(0.05, 0.2, 0.05), Vector3(-0.28, 2.12, 0.74), _mats["gold"], Vector3(0, 0, -30))
+	_box(m, "TineR", Vector3(0.05, 0.2, 0.05), Vector3(0.28, 2.12, 0.74), _mats["gold"], Vector3(0, 0, 30))
+	_sph(m, "Tail", 0.08, 0.2, Vector3(0, 1.02, -0.66), _mats["fur_light"], Vector3.ZERO, 6, 3)
+	_box(m, "Blanket", Vector3(0.56, 0.06, 0.6), Vector3(0, 1.29, -0.05), _mats["paint_teal"])
+	_box(m, "Bundle", Vector3(0.4, 0.2, 0.34), Vector3(0, 1.42, -0.08), _mats["plank"])
+	_sph(m, "EyeL", 0.03, 0.06, Vector3(-0.14, 1.63, 0.98), _mats["metal_dark"], Vector3.ZERO, 5, 3)
+	_sph(m, "EyeR", 0.03, 0.06, Vector3(0.14, 1.63, 0.98), _mats["metal_dark"], Vector3.ZERO, 5, 3)
+	return m
+
+
+func _person(coat: StandardMaterial3D, skin: StandardMaterial3D, hat: StandardMaterial3D, style: String) -> Node3D:
+	var m: Node3D = Node3D.new()
+	for i in 2:
+		var sx: float = -0.13 if i == 0 else 0.13
+		_box(m, "Leg%d" % i, Vector3(0.19, 0.72, 0.22), Vector3(sx, 0.38, 0), _mats["wood_dark"])
+		_box(m, "Shoe%d" % i, Vector3(0.21, 0.12, 0.32), Vector3(sx, 0.06, 0.04), _mats["metal_dark"])
+	_box(m, "Torso", Vector3(0.52, 0.62, 0.3), Vector3(0, 1.04, 0), coat)
+	_box(m, "Belt", Vector3(0.55, 0.09, 0.33), Vector3(0, 0.76, 0), _mats["wood_dark"])
+	_box(m, "Buckle", Vector3(0.1, 0.09, 0.04), Vector3(0, 0.76, 0.17), _mats["brass"])
+	_box(m, "ArmL", Vector3(0.14, 0.56, 0.18), Vector3(-0.35, 1.04, 0), coat, Vector3(0, 0, -8))
+	_box(m, "ArmR", Vector3(0.14, 0.56, 0.18), Vector3(0.35, 1.04, 0), coat, Vector3(0, 0, 8))
+	_sph(m, "HandL", 0.07, 0.14, Vector3(-0.4, 0.74, 0.02), skin, Vector3.ZERO, 6, 3)
+	_sph(m, "HandR", 0.07, 0.14, Vector3(0.4, 0.74, 0.02), skin, Vector3.ZERO, 6, 3)
+	_sph(m, "Head", 0.21, 0.42, Vector3(0, 1.56, 0), skin, Vector3.ZERO, 9, 5)
+	_box(m, "Hair", Vector3(0.4, 0.12, 0.36), Vector3(0, 1.72, -0.04), _mats["hair"])
+	_sph(m, "EyeL", 0.028, 0.056, Vector3(-0.08, 1.59, 0.19), _mats["metal_dark"], Vector3.ZERO, 5, 3)
+	_sph(m, "EyeR", 0.028, 0.056, Vector3(0.08, 1.59, 0.19), _mats["metal_dark"], Vector3.ZERO, 5, 3)
+	match style:
+		"straw":
+			_cyl(m, "HatBrim", 0.44, 0.44, 0.04, Vector3(0, 1.78, 0), hat, Vector3.ZERO, 12)
+			_cone(m, "HatTop", 0.25, 0.26, Vector3(0, 1.93, 0), hat, Vector3.ZERO, 10)
+			_box(m, "HatBand", Vector3(0.42, 0.06, 0.42), Vector3(0, 1.82, 0), _mats["berry"])
+		"cap":
+			_sph(m, "Cap", 0.23, 0.26, Vector3(0, 1.76, 0), hat, Vector3.ZERO, 9, 4)
+			_box(m, "Brim", Vector3(0.38, 0.04, 0.24), Vector3(0, 1.72, 0.2), hat)
+		"hood":
+			_sph(m, "Hood", 0.27, 0.4, Vector3(0, 1.58, -0.08), hat, Vector3.ZERO, 9, 4)
+			_box(m, "Shawl", Vector3(0.54, 0.14, 0.34), Vector3(0, 1.32, 0), hat)
+		"beanie":
+			_sph(m, "Beanie", 0.225, 0.28, Vector3(0, 1.74, 0), hat, Vector3.ZERO, 9, 4)
+			_sph(m, "Pom", 0.07, 0.14, Vector3(0, 1.9, 0), _mats["cream"], Vector3.ZERO, 6, 3)
+	return m
+
+
+func _npc_mira() -> Node3D:
+	return _person(_mats["paint_green"], _mats["skin"], _mats["gold"], "straw")
+
+
+func _npc_odo() -> Node3D:
+	return _person(_mats["copper"], _mats["skin_dark"], _mats["paint_teal"], "cap")
+
+
+func _npc_sena() -> Node3D:
+	return _person(_mats["paint_teal"], _mats["skin"], _mats["berry"], "hood")
+
+
+func _npc_taro() -> Node3D:
+	return _person(_mats["leaf"], _mats["skin_dark"], _mats["berry"], "beanie")
 
 
 func _oven() -> Node3D:
