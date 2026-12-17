@@ -10,6 +10,8 @@ const MODEL_NAMES: Array = [
 	"wheat_sprout", "wheat_crop",
 	"workbench", "smelter", "mill", "oven",
 	"sunfowl", "skydeer", "npc_mira", "npc_odo", "npc_sena", "npc_taro",
+	"airship", "cottage", "greenhouse", "solar_lantern", "solar_flower",
+	"solar_tree", "sun_bench", "solar_fountain",
 ]
 
 static var _cache: Dictionary = {}
