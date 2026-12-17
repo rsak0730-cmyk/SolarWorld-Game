@@ -17,6 +17,8 @@ func _initialize() -> void:
 	test_save_load()
 	test_backup_and_migration()
 	test_gameplay_integration()
+	test_models()
+	test_building_view()
 	print("\n=== RESULT: %d passed, %d failed ===" % [passed, failed])
 	quit(0 if failed == 0 else 1)
 
@@ -162,6 +164,7 @@ func test_save_load() -> void:
 	check(gs.place_building("farm_plot", Vector3(1, 0, 1)), "save: farm plot placed")
 	gs.farm_plots[0].water_plot(1.0)
 	gs.farm_plots[0].plant("wheat")
+	gs.farm_plots[0].water_plot(0.8)
 	gs.farm_plots[0].tick(25.0, false)
 	gs.machines.append(Simulation.Machine.new("mill"))
 	gs.machines[0].load_item("wheat", 2)
@@ -241,4 +244,71 @@ func test_gameplay_integration() -> void:
 	gs.inventory.add("berry", 1)
 	gs.eat_best_food()
 	check(gs.hunger > before, "integration: eating restores hunger")
+	gs.queue_free()
+
+
+func test_models() -> void:
+	var names: Array = ["tree", "rock", "ore_rock", "bush", "fiber_plant", "solar_panel", "wind_turbine", "battery", "farm_plot", "fence", "wheat_sprout", "wheat_crop", "workbench", "smelter", "mill", "oven"]
+	var missing: Array = []
+	var mesh_total: int = 0
+	for n in names:
+		var inst: Node3D = ModelLibrary.spawn(n)
+		if inst == null:
+			missing.append(n)
+			continue
+		mesh_total += inst.find_children("*", "MeshInstance3D", true, false).size()
+		inst.free()
+	check(missing.is_empty(), "models: all 16 GLB models load from assets/models")
+	check(mesh_total >= 120, "models: GLB models contain mesh parts (found %d)" % mesh_total)
+	var turbine: Node3D = ModelLibrary.spawn("wind_turbine")
+	var rotor: Node3D = null
+	if turbine != null:
+		rotor = turbine.find_child("Rotor", true, false) as Node3D
+	check(rotor != null and rotor.get_child_count() >= 4, "models: wind turbine has a 3-blade Rotor")
+	if turbine != null:
+		turbine.free()
+	var mill: Node3D = ModelLibrary.spawn("mill")
+	var mill_ok: bool = mill != null and mill.find_child("Rotor", true, false) != null
+	if mill != null:
+		mill.free()
+	check(mill_ok, "models: mill has sails on a Rotor")
+	var panel: Node3D = ModelLibrary.spawn("solar_panel")
+	var panel_parts: int = 0
+	if panel != null:
+		panel_parts = panel.find_children("*", "MeshInstance3D", true, false).size()
+		panel.free()
+	check(panel_parts >= 8, "models: solar panel has frame, cells, pole and controls")
+	check(not ModelLibrary.has_model("does_not_exist") and ModelLibrary.spawn("does_not_exist") == null, "models: missing model returns null")
+
+
+func test_building_view() -> void:
+	var gs = new_game_state()
+	gs.inventory.add("solar_panel", 1)
+	gs.inventory.add("wind_turbine", 1)
+	gs.inventory.add("farm_plot", 1)
+	var view: BuildingView = BuildingView.new()
+	view.game = gs
+	root.add_child(view)
+	view.sync()  # connects to state_changed; _ready may not run during headless tests
+	check(gs.place_building("solar_panel", Vector3(3, 6, 2)), "view: solar panel placed")
+	check(gs.place_building("wind_turbine", Vector3(-3, 6, 2)), "view: wind turbine placed")
+	check(gs.place_building("farm_plot", Vector3(0, 6, 4)), "view: farm plot placed")
+	check(view.get_child_count() == 3, "view: one 3D model per placed building")
+	check(view.crop_kind(2) == "", "view: empty farm plot shows no crop")
+	gs.plant_nearest()
+	view.sync()
+	check(view.crop_kind(2) == "wheat_sprout", "view: planted farm plot shows sprouts")
+	gs.farm_plots[0].water_plot(1.0)
+	gs.farm_plots[0].tick(70.0, false)
+	view.sync()
+	check(view.crop_kind(2) == "wheat_crop", "view: ripe farm plot shows ripe wheat")
+	var rotor_count: int = view.find_children("Rotor", "Node3D", true, false).size()
+	check(rotor_count == 1, "view: wind turbine model has one rotor to animate")
+	gs.harvest_all()
+	view.sync()
+	check(view.crop_kind(2) == "", "view: harvested farm plot clears the crop")
+	gs.buildings.clear()
+	view.sync()
+	check(view.get_child_count() == 0, "view: removed buildings remove their models")
+	view.queue_free()
 	gs.queue_free()
