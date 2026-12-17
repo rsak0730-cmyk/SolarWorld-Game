@@ -17,25 +17,47 @@ const RESOURCE_TABLE: Dictionary = {
 var noise: FastNoiseLite = FastNoiseLite.new()
 var sun: DirectionalLight3D
 var env_node: WorldEnvironment
+var config: Dictionary = {}
+var biome: Dictionary = {}
+var has_water: bool = true
+var _built: bool = false
 var _respawn: Array = []  # [{node, time}]
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	if get_child_count() == 0:
+	if not _built:
 		build(1337)
 
 
-func build(seed_value: int) -> void:
+func build(seed_value: int, island_config: Dictionary = {}) -> void:
+	## Builds the whole island. island_config comes from WorldData.ISLANDS.
+	_built = true
+	config = island_config
+	biome = config.get("colors", {})
+	has_water = bool(config.get("water", true))
 	_rng.seed = seed_value
 	noise.seed = seed_value
 	noise.frequency = 0.012
 	noise.fractal_octaves = 3
 	_build_environment()
 	_build_terrain()
-	_build_water()
+	if has_water:
+		_build_water()
 	_scatter_resources()
 	_build_floating_islands()
+
+
+func spawn_point() -> Vector3:
+	## Safe standing point at the centre of the island.
+	return Vector3(0.0, maxf(height_at(0.0, 0.0), 0.5) + 1.4, 0.0)
+
+
+func is_near_water(pos: Vector3) -> bool:
+	## True on a shore of an island that has water. Used for fishing.
+	if not has_water:
+		return false
+	return height_at(pos.x, pos.z) < 0.6 and pos.y < 2.5
 
 
 func height_at(x: float, z: float) -> float:
@@ -50,8 +72,9 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky: Sky = Sky.new()
 	var mat: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
-	mat.sky_top_color = Color(0.25, 0.50, 0.86)
-	mat.sky_horizon_color = Color(0.72, 0.84, 0.95)
+	var sky_colors: Dictionary = config.get("sky", {})
+	mat.sky_top_color = sky_colors.get("top", Color(0.25, 0.50, 0.86))
+	mat.sky_horizon_color = sky_colors.get("horizon", Color(0.72, 0.84, 0.95))
 	sky.sky_material = mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -113,10 +136,10 @@ func _build_terrain() -> void:
 
 func _terrain_color(h: float) -> Color:
 	if h < 0.2:
-		return Color(0.80, 0.72, 0.52)  # sand at the shore
+		return biome.get("sand", Color(0.80, 0.72, 0.52))  # sand at the shore
 	if h < 4.5:
-		return Color(0.27, 0.56, 0.28)  # grass
-	return Color(0.48, 0.46, 0.44)  # rock
+		return biome.get("grass", Color(0.27, 0.56, 0.28))  # grass
+	return biome.get("rock", Color(0.48, 0.46, 0.44))  # rock
 
 
 func _build_water() -> void:
@@ -127,7 +150,8 @@ func _build_water() -> void:
 	mi.mesh = plane
 	mi.position.y = WATER_Y
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.12, 0.48, 0.68, 0.72)
+	var wc: Color = biome.get("water", Color(0.12, 0.48, 0.68))
+	mat.albedo_color = Color(wc.r, wc.g, wc.b, 0.72)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.roughness = 0.12
 	mat.metallic = 0.2
@@ -145,7 +169,8 @@ func _scatter_resources() -> void:
 		var y: float = height_at(x, z)
 		if y < 0.4:
 			continue
-		var kind: String = kinds[_rng.randi() % kinds.size()]
+		var weights: Dictionary = config.get("weights", {})
+		var kind: String = WorldData.pick_weighted(weights, _rng.randf()) if not weights.is_empty() else str(kinds[_rng.randi() % kinds.size()])
 		# Fewer trees near the flat home clearing.
 		if r < 9.0 and kind == "tree":
 			continue

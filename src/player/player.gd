@@ -15,6 +15,8 @@ var pitch: float = -0.15
 var touch_move: Vector2 = Vector2.ZERO
 var _camera_holder: Node3D
 var _mouse_captured: bool = false
+var _touch_look_id: int = -1
+var _last_touch: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -56,11 +58,11 @@ func set_first_person(enabled: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var sens: float = 1.0
+	if has_node("/root/Settings"):
+		sens = float(get_node("/root/Settings").mouse_sensitivity)
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE:
-			_mouse_captured = not _mouse_captured
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _mouse_captured else Input.MOUSE_MODE_VISIBLE
-		elif event.keycode == KEY_V:
+		if event.keycode == KEY_V:
 			Game.first_person = not Game.first_person
 			set_first_person(Game.first_person)
 		elif event.keycode == KEY_E:
@@ -68,9 +70,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_F5:
 			if Game.save_game():
 				Game.toast.emit("Game saved")
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if not _mouse_captured and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			_mouse_captured = true
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and _mouse_captured:
-		yaw -= event.relative.x * MOUSE_SENS
-		pitch = clampf(pitch - event.relative.y * MOUSE_SENS, -1.3, 1.1)
+		yaw -= event.relative.x * MOUSE_SENS * sens
+		pitch = clampf(pitch - event.relative.y * MOUSE_SENS * sens, -1.3, 1.1)
 	elif event is InputEventScreenDrag:
 		# Drag on the right half of the screen to look around.
 		var w: float = get_viewport().get_visible_rect().size.x
@@ -89,6 +95,7 @@ func _physics_process(delta: float) -> void:
 
 	var input: Vector2 = touch_move
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		input.x += 0.0
 		input.y -= 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		input.y += 1.0
@@ -119,11 +126,6 @@ func _physics_process(delta: float) -> void:
 	Game.player_yaw = yaw
 
 
-func _process(_delta: float) -> void:
-	if Input.is_key_pressed(KEY_E):
-		interact()
-
-
 func interact() -> void:
 	if world == null or camera == null:
 		return
@@ -136,9 +138,19 @@ func interact() -> void:
 	if hit.is_empty():
 		return
 	var collider: Object = hit.get("collider")
-	if collider != null and collider is Node and (collider as Node).has_meta("resource"):
-		var got: Dictionary = world.gather(collider)
+	if collider == null or not (collider is Node):
+		return
+	var node: Node = collider as Node
+	if node.has_meta("resource"):
+		var got: Dictionary = world.gather(node)
 		if not got.is_empty():
 			var added: int = Game.inventory.add(got["item"], int(got["amount"]))
 			if added > 0:
+				var a: Node = get_node_or_null("/root/Audio")
+				if a != null and a.has_method("play"):
+					a.play("gather")
 				Game.toast.emit("+%d %s" % [added, ItemDB.item_name(got["item"])])
+	elif node.has_meta("animal"):
+		Game.interact_animal(int(node.get_meta("animal")))
+	elif node.has_meta("npc"):
+		Game.open_dialogue(int(node.get_meta("npc")))

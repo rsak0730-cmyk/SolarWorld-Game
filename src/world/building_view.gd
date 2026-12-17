@@ -35,10 +35,10 @@ func _ready() -> void:
 func _make_signature() -> Array:
 	if game == null:
 		return []
-	var sig: Array = []
+	var sig: Array = ["island:" + str(game.current_island)]
 	for b in game.buildings:
 		var p: Array = b.get("pos", [0.0, 0.0, 0.0])
-		sig.append("%s|%.2f|%.2f|%.2f" % [str(b.get("type", "")), float(p[0]), float(p[1]), float(p[2])])
+		sig.append("%s|%s|%.2f|%.2f|%.2f" % [str(b.get("type", "")), str(b.get("island", "home")), float(p[0]), float(p[1]), float(p[2])])
 	return sig
 
 
@@ -65,6 +65,13 @@ func sync() -> void:
 	for i in game.buildings.size():
 		var b: Dictionary = game.buildings[i]
 		var type: String = str(b.get("type", ""))
+		# Keep the farm plot order in step even for other islands.
+		var plot: Simulation.FarmPlot = null
+		if type == "farm_plot" and plot_index < game.farm_plots.size():
+			plot = game.farm_plots[plot_index]
+			plot_index += 1
+		if str(b.get("island", "home")) != str(game.current_island):
+			continue
 		var p: Array = b["pos"]
 		var pos: Vector3 = Vector3(float(p[0]), float(p[1]), float(p[2]))
 		var node: Node3D = ModelLibrary.spawn(str(BUILDING_MODELS.get(type, type)))
@@ -84,9 +91,8 @@ func sync() -> void:
 			view["speed"] = 4.0
 		elif type == "mill":
 			view["speed"] = 2.2
-		if type == "farm_plot" and plot_index < game.farm_plots.size():
-			view["plot"] = game.farm_plots[plot_index]
-			plot_index += 1
+		if plot != null:
+			view["plot"] = plot
 		_views.append(view)
 	_update_crops()
 
