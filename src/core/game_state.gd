@@ -4,12 +4,18 @@ extends Node
 signal inventory_changed
 signal state_changed
 signal toast(text: String)
+signal dialogue_opened(npc_index: int)
+signal dialogue_closed
 
 const DAY_LENGTH: float = 600.0
 const START_ITEMS: Dictionary = {"wood": 10, "stone": 6, "fiber": 4, "berry": 3, "seed": 4}
 const BUILD_ITEMS: Dictionary = {
 	"solar_panel": "solar", "wind_turbine": "wind", "battery": "battery", "farm_plot": "farm", "fence": "fence",
 }
+const ANIMALS_PER_ISLAND: Dictionary = {"sunfowl": 3, "skydeer": 2}
+const FISH_SUCCESS_ROLL: float = 0.65
+const FISH_MISS_ROLL: float = 0.85
+const FOOD_VALUES: Dictionary = {"bread": 40.0, "milk": 25.0, "fish": 25.0, "egg": 20.0, "berry": 15.0}
 
 var inventory: Inventory = Inventory.new()
 var day: int = 1
@@ -18,14 +24,20 @@ var raining: bool = false
 var wind: float = 0.4
 var hunger: float = 100.0
 var unlocked_stations: Array = ["hand", "workbench"]
-var buildings: Array = []  # [{type, pos:[x,y,z]}]
+var buildings: Array = []  # [{type, pos:[x,y,z], island}]
 var farm_plots: Array = []  # Simulation.FarmPlot
 var machines: Array = []   # Simulation.Machine
 var energy: Simulation.EnergyNetwork = Simulation.EnergyNetwork.new()
 var discovered: Dictionary = {}
+var current_island: String = "home"
+var animals: Array = []  # Animal
+var npcs: Array = []     # Npc
 var player_pos: Array = [0.0, 6.0, 0.0]
 var player_yaw: float = 0.0
 var first_person: bool = false
+var open_npc: int = -1
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _fish_cooldown: float = 0.0
 
 
 func _ready() -> void:
@@ -38,13 +50,19 @@ func _on_inventory_changed() -> void:
 	state_changed.emit()
 
 
+func _sfx(sound: String) -> void:
+	## Plays a sound when the Audio autoload is present (not in headless tests).
+	if not is_inside_tree():
+		return
+	var a: Node = get_node_or_null("/root/Audio")
+	if a != null and a.has_method("play"):
+		a.play(sound)
+
+
 func new_game() -> void:
 	inventory.clear()
-	inventory.add("wood", int(START_ITEMS["wood"]))
-	inventory.add("stone", int(START_ITEMS["stone"]))
-	inventory.add("fiber", int(START_ITEMS["fiber"]))
-	inventory.add("berry", int(START_ITEMS["berry"]))
-	inventory.add("seed", int(START_ITEMS["seed"]))
+	for id in START_ITEMS:
+		inventory.add(str(id), int(START_ITEMS[id]))
 	day = 1
 	time_of_day = 8.0
 	raining = false
@@ -54,11 +72,38 @@ func new_game() -> void:
 	farm_plots.clear()
 	machines.clear()
 	energy = Simulation.EnergyNetwork.new()
-	discovered = {"home": true}
+	discovered = {}
+	for id in WorldData.ORDER:
+		discovered[str(id)] = str(id) == "home"
+	current_island = "home"
 	player_pos = [0.0, 6.0, 0.0]
 	player_yaw = 0.0
+	first_person = false
+	open_npc = -1
+	_fish_cooldown = 0.0
+	_rng.seed = 20261217
+	_spawn_life()
 	SaveSystem.delete_save()
 	state_changed.emit()
+
+
+func _spawn_animals() -> void:
+	animals.clear()
+	for isl in WorldData.ORDER:
+		var index: int = 0
+		for kind in ANIMALS_PER_ISLAND:
+			for i in int(ANIMALS_PER_ISLAND[kind]):
+				var a: float = float(index) * 2.399 + (0.7 if str(kind) == "skydeer" else 0.0)
+				var r: float = 7.0 + float(index % 5) * 2.2
+				animals.append(Animal.new(str(kind), str(isl), cos(a) * r, sin(a) * r, _rng))
+				index += 1
+
+
+func _spawn_life() -> void:
+	_spawn_animals()
+	npcs.clear()
+	for id in Npc.ORDER:
+		npcs.append(Npc.new(str(id)))
 
 
 func daylight() -> float:
@@ -95,6 +140,9 @@ func tick(delta: float) -> void:
 		m.tick(delta, served if m.can_run() else 0.0)
 	for p in farm_plots:
 		p.tick(delta, raining)
+	for a in animals:
+		a.tick(delta, _rng)
+	_fish_cooldown = maxf(0.0, _fish_cooldown - delta)
 	hunger = maxf(0.0, hunger - delta * 0.05)
 
 
@@ -120,7 +168,7 @@ func place_building(type: String, pos: Vector3) -> bool:
 	if not inventory.remove(type, 1):
 		toast.emit("No " + ItemDB.item_name(type) + " in inventory")
 		return false
-	buildings.append({"type": type, "pos": [pos.x, pos.y, pos.z]})
+	buildings.append({"type": type, "pos": [pos.x, pos.y, pos.z], "island": current_island})
 	match BUILD_ITEMS[type]:
 		"solar":
 			energy.add_solar()
@@ -130,6 +178,7 @@ func place_building(type: String, pos: Vector3) -> bool:
 			energy.add_battery()
 		"farm":
 			farm_plots.append(Simulation.FarmPlot.new())
+	_sfx("place")
 	toast.emit("Placed " + ItemDB.item_name(type))
 	state_changed.emit()
 	return true
@@ -163,6 +212,7 @@ func harvest_all() -> int:
 		elif p.crop != "":
 			p.water_plot(1.0)
 	if got > 0:
+		_sfx("gather")
 		toast.emit("Harvested " + str(got) + " items")
 	else:
 		toast.emit("Nothing ripe. Watered growing crops.")
@@ -190,14 +240,195 @@ func add_machine(kind: String) -> void:
 
 
 func eat_best_food() -> bool:
-	for id in ["bread", "fish", "berry"]:
-		if inventory.remove(id, 1):
-			hunger = minf(100.0, hunger + (40.0 if id == "bread" else 15.0))
-			toast.emit("Ate " + ItemDB.item_name(id))
+	for id in FOOD_VALUES:
+		if inventory.remove(str(id), 1):
+			hunger = minf(100.0, hunger + float(FOOD_VALUES[id]))
+			toast.emit("Ate " + ItemDB.item_name(str(id)))
 			return true
 	toast.emit("No food")
 	return false
 
+
+# --- Travel between islands -------------------------------------------------
+
+func travel_to(island_id: String) -> bool:
+	## Airship travel. Every isle is open; visiting marks it as discovered.
+	if not WorldData.has_island(island_id):
+		return false
+	if island_id == current_island:
+		toast.emit("You are already on " + WorldData.island_name(island_id))
+		return false
+	current_island = island_id
+	discovered[island_id] = true
+	player_pos = [0.0, 6.0, 0.0]
+	player_yaw = 0.0
+	close_dialogue()
+	toast.emit("Airship arrived at " + WorldData.island_name(island_id))
+	state_changed.emit()
+	return true
+
+
+func island_progress() -> float:
+	## Share of islands visited so far, 0..1.
+	var seen: int = 0
+	for id in WorldData.ORDER:
+		if bool(discovered.get(str(id), false)):
+			seen += 1
+	return float(seen) / float(WorldData.ORDER.size())
+
+
+# --- Animals ----------------------------------------------------------------
+
+func animals_on(island_id: String) -> Array:
+	var out: Array = []
+	for i in animals.size():
+		if animals[i].island == island_id:
+			out.append(i)
+	return out
+
+
+func interact_animal(index: int) -> String:
+	## Collects a product if ready, otherwise feeds the animal one item.
+	## Returns "collected", "fed", "no_food", "full" or "".
+	if index < 0 or index >= animals.size():
+		return ""
+	var a: Animal = animals[index]
+	if a.product_ready:
+		var got: Dictionary = a.collect()
+		for id in got:
+			var added: int = inventory.add(str(id), int(got[id]))
+			if added > 0:
+				toast.emit("+%d %s" % [added, ItemDB.item_name(str(id))])
+		state_changed.emit()
+		return "collected"
+	var food: String = ""
+	var names: Array = []
+	for id in a.info()["feed"]:
+		names.append(ItemDB.item_name(str(id)))
+		if food == "" and inventory.count(str(id)) > 0:
+			food = str(id)
+	if food == "":
+		toast.emit("%s is hungry. Bring %s." % [a.display_name(), " or ".join(names)])
+		return "no_food"
+	if a.hunger >= 95.0:
+		toast.emit("%s is not hungry right now" % a.display_name())
+		return "full"
+	if inventory.remove(food, 1) and a.feed(food):
+		toast.emit("Fed %s with %s" % [a.display_name(), ItemDB.item_name(food)])
+		state_changed.emit()
+		return "fed"
+	return ""
+
+
+# --- NPCs, quests and trading -----------------------------------------------
+
+func npcs_on(island_id: String) -> Array:
+	var out: Array = []
+	for i in npcs.size():
+		if npcs[i].island == island_id:
+			out.append(i)
+	return out
+
+
+func npc_index_of(npc_id: String) -> int:
+	for i in npcs.size():
+		if npcs[i].id == npc_id:
+			return i
+	return -1
+
+
+func open_dialogue(npc_index: int) -> bool:
+	if npc_index < 0 or npc_index >= npcs.size():
+		return false
+	open_npc = npc_index
+	dialogue_opened.emit(npc_index)
+	return true
+
+
+func close_dialogue() -> void:
+	if open_npc != -1:
+		open_npc = -1
+		dialogue_closed.emit()
+
+
+func npc_accept_quest(npc_index: int) -> bool:
+	if npc_index < 0 or npc_index >= npcs.size():
+		return false
+	var npc: Npc = npcs[npc_index]
+	if npc.quest_state != "new":
+		return false
+	npc.quest_state = "active"
+	toast.emit("Quest started: " + npc.quest_title())
+	state_changed.emit()
+	return true
+
+
+func npc_can_complete(npc_index: int) -> bool:
+	if npc_index < 0 or npc_index >= npcs.size():
+		return false
+	var npc: Npc = npcs[npc_index]
+	return npc.quest_state == "active" and inventory.has_all(npc.quest()["need"])
+
+
+func npc_complete_quest(npc_index: int) -> bool:
+	if not npc_can_complete(npc_index):
+		return false
+	var npc: Npc = npcs[npc_index]
+	if not inventory.remove_all(npc.quest()["need"]):
+		return false
+	for id in npc.quest()["reward"]:
+		inventory.add(str(id), int(npc.quest()["reward"][id]))
+	npc.quest_state = "done"
+	_sfx("success")
+	toast.emit("Quest complete: " + npc.quest_title())
+	state_changed.emit()
+	return true
+
+
+func npc_trade(npc_index: int, offer_index: int) -> bool:
+	if npc_index < 0 or npc_index >= npcs.size():
+		return false
+	var npc: Npc = npcs[npc_index]
+	var offers: Array = npc.trades()
+	if offer_index < 0 or offer_index >= offers.size():
+		return false
+	var offer: Dictionary = offers[offer_index]
+	if not inventory.remove_all(offer["give"]):
+		toast.emit("Not enough items for this trade")
+		return false
+	for id in offer["get"]:
+		inventory.add(str(id), int(offer["get"][id]))
+	toast.emit("Traded with " + npc.display_name())
+	state_changed.emit()
+	return true
+
+
+# --- Fishing ----------------------------------------------------------------
+
+func try_fish(roll: float = -1.0) -> String:
+	## One fishing attempt. roll is 0..1 for tests; negative uses the game RNG.
+	## Returns "fish", "miss", "nothing" or "wait".
+	if _fish_cooldown > 0.0:
+		toast.emit("Wait a moment for a bite")
+		return "wait"
+	var r: float = roll if roll >= 0.0 else _rng.randf()
+	if r < FISH_SUCCESS_ROLL:
+		var added: int = inventory.add("fish", 1)
+		_fish_cooldown = 4.0
+		_sfx("gather")
+		toast.emit("+%d %s" % [added, ItemDB.item_name("fish")])
+		state_changed.emit()
+		return "fish"
+	if r < FISH_MISS_ROLL:
+		_fish_cooldown = 2.0
+		toast.emit("The fish got away")
+		return "miss"
+	_fish_cooldown = 2.0
+	toast.emit("Nothing is biting here")
+	return "nothing"
+
+
+# --- Save and load ----------------------------------------------------------
 
 func save_game() -> bool:
 	return SaveSystem.save_data(to_dict())
@@ -220,6 +451,12 @@ func to_dict() -> Dictionary:
 	var mach: Array = []
 	for m in machines:
 		mach.append(m.to_dict())
+	var herd: Array = []
+	for a in animals:
+		herd.append(a.to_dict())
+	var npc_states: Dictionary = {}
+	for n in npcs:
+		npc_states[n.id] = n.quest_state
 	return {
 		"inventory": inventory.to_dict(),
 		"day": day,
@@ -231,6 +468,9 @@ func to_dict() -> Dictionary:
 		"machines": mach,
 		"energy": energy.to_dict(),
 		"discovered": discovered.duplicate(true),
+		"current_island": current_island,
+		"animals": herd,
+		"npcs": npc_states,
 		"player": {"pos": player_pos.duplicate(), "yaw": player_yaw, "first_person": first_person},
 		"weather": {"raining": raining, "wind": wind},
 	}
@@ -255,7 +495,27 @@ func from_dict(d: Dictionary) -> void:
 		machines.append(mach)
 	energy = Simulation.EnergyNetwork.new()
 	energy.from_dict(d.get("energy", {}))
-	discovered = d.get("discovered", {"home": true}).duplicate(true)
+	discovered = d.get("discovered", {}).duplicate(true)
+	discovered["home"] = true
+	for id in WorldData.ORDER:
+		if not discovered.has(str(id)):
+			discovered[str(id)] = false
+	var isl: String = str(d.get("current_island", "home"))
+	current_island = isl if WorldData.has_island(isl) else "home"
+	animals.clear()
+	for a in d.get("animals", []):
+		var an: Animal = Animal.new()
+		an.from_dict(a)
+		animals.append(an)
+	if animals.is_empty():
+		# Older saves had no herds: start them now.
+		_spawn_animals()
+	var states: Dictionary = d.get("npcs", {})
+	npcs.clear()
+	for id in Npc.ORDER:
+		npcs.append(Npc.new(str(id), str(states.get(str(id), "new"))))
+	open_npc = -1
+	_fish_cooldown = 0.0
 	var pl: Dictionary = d.get("player", {})
 	player_pos = pl.get("pos", [0.0, 6.0, 0.0]).duplicate()
 	player_yaw = float(pl.get("yaw", 0.0))

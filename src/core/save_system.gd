@@ -2,7 +2,7 @@ class_name SaveSystem
 extends RefCounted
 ## Versioned save data with safe writes, backup and corruption recovery.
 
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
 const DEFAULT_PATH: String = "user://solarworld_save.json"
 
 
@@ -73,6 +73,16 @@ static func migrate(data: Dictionary) -> Dictionary:
 		if not out.has("weather"):
 			out["weather"] = {"raining": false, "wind": 0.4}
 		out["version"] = 2
+		v = 2
+	if v < 3:
+		# v2 had one island and no animals or NPC quest states.
+		if not out.has("current_island"):
+			out["current_island"] = "home"
+		if not out.has("animals"):
+			out["animals"] = []
+		if not out.has("npcs"):
+			out["npcs"] = {}
+		out["version"] = 3
 	return out
 
 

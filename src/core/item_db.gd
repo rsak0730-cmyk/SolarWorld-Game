@@ -20,6 +20,8 @@ const ITEMS: Dictionary = {
 	"farm_plot": {"name": "Farm Plot", "category": "building", "stack": 20, "desc": "Soil bed for crops."},
 	"fence": {"name": "Fence", "category": "building", "stack": 50, "desc": "Simple decorative fence."},
 	"fish": {"name": "River Fish", "category": "food", "stack": 99, "desc": "Caught in rivers and lakes."},
+	"egg": {"name": "Egg", "category": "food", "stack": 99, "desc": "Laid by a well-fed sunfowl. Good food."},
+	"milk": {"name": "Skydeer Milk", "category": "food", "stack": 99, "desc": "Sweet milk from a happy skydeer."},
 }
 
 const RECIPES: Dictionary = {
