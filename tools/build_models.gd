@@ -41,6 +41,14 @@ func _initialize() -> void:
 		"npc_odo": _npc_odo,
 		"npc_sena": _npc_sena,
 		"npc_taro": _npc_taro,
+		"airship": _airship,
+		"cottage": _cottage,
+		"greenhouse": _greenhouse,
+		"solar_lantern": _solar_lantern,
+		"solar_flower": _solar_flower,
+		"solar_tree": _solar_tree,
+		"sun_bench": _sun_bench,
+		"solar_fountain": _solar_fountain,
 	}
 	var failed: int = 0
 	for id in builders:
@@ -123,6 +131,16 @@ func _setup_palette() -> void:
 	_mat("hair", Color(0.20, 0.14, 0.10), 0.0, 0.9)
 	_mat("fur", Color(0.68, 0.50, 0.34), 0.0, 0.95)
 	_mat("fur_light", Color(0.90, 0.82, 0.68), 0.0, 0.95)
+	# Solar-punk palette additions: warm sun tones, brass-green metal, living roofs.
+	_mat("ivory", Color(0.96, 0.93, 0.84), 0.0, 0.7)
+	_mat("paint_blue", Color(0.18, 0.42, 0.62), 0.1, 0.55)
+	_mat("terracotta", Color(0.72, 0.36, 0.22), 0.0, 0.8)
+	_mat("moss", Color(0.34, 0.52, 0.22), 0.0, 0.95)
+	_mat("petal", Color(0.98, 0.72, 0.22), 0.0, 0.7)
+	_mat("sunset", Color(0.96, 0.52, 0.24), 0.0, 0.75)
+	_mat("bark_light", Color(0.62, 0.48, 0.34), 0.0, 0.9)
+	_mat("glass", Color(0.52, 0.86, 0.90), 0.2, 0.15, Color(0.30, 0.75, 0.85), 0.35)
+	_mat("sun_glow", Color(1.0, 0.80, 0.32), 0.0, 0.4, Color(1.0, 0.70, 0.25), 1.5)
 
 
 # --- Part helpers -----------------------------------------------------------
@@ -176,6 +194,15 @@ func _capsule(parent: Node3D, n: String, r: float, h: float, pos: Vector3, mat: 
 	return _add(parent, n, mesh, pos, mat, rot_deg)
 
 
+func _torus(parent: Node3D, n: String, inner_r: float, outer_r: float, pos: Vector3, mat: StandardMaterial3D, rot_deg: Vector3 = Vector3.ZERO, rings: int = 16, ring_segs: int = 6) -> MeshInstance3D:
+	var mesh: TorusMesh = TorusMesh.new()
+	mesh.inner_radius = inner_r
+	mesh.outer_radius = outer_r
+	mesh.rings = rings
+	mesh.ring_segments = ring_segs
+	return _add(parent, n, mesh, pos, mat, rot_deg)
+
+
 # --- Resource models --------------------------------------------------------
 
 func _tree() -> Node3D:
@@ -187,6 +214,11 @@ func _tree() -> Node3D:
 	_sph(m, "CanopyRight", 1.15, 1.5, Vector3(0.85, 4.0, 0.25), _mats["leaf_light"], Vector3.ZERO, 8, 4)
 	_sph(m, "CanopyLeft", 1.05, 1.4, Vector3(-0.8, 4.2, -0.35), _mats["leaf_dark"], Vector3.ZERO, 8, 4)
 	_sph(m, "CanopyTop", 0.9, 1.2, Vector3(0.1, 5.45, -0.1), _mats["leaf_light"], Vector3.ZERO, 8, 4)
+	# Glowing sun pods: the tree gives light at dusk.
+	_sph(m, "SunPodA", 0.16, 0.32, Vector3(0.95, 4.55, 0.85), _mats["sun_glow"], Vector3.ZERO, 6, 3)
+	_sph(m, "SunPodB", 0.14, 0.28, Vector3(-0.95, 4.7, 0.45), _mats["sun_glow"], Vector3.ZERO, 6, 3)
+	_sph(m, "SunPodC", 0.13, 0.26, Vector3(0.2, 5.1, 1.15), _mats["sun_glow"], Vector3.ZERO, 6, 3)
+	_sph(m, "SunPodD", 0.12, 0.24, Vector3(-0.4, 5.05, -1.0), _mats["sun_glow"], Vector3.ZERO, 6, 3)
 	return m
 
 
@@ -255,6 +287,8 @@ func _solar_panel() -> Node3D:
 	_box(m, "ControlBox", Vector3(0.34, 0.42, 0.24), Vector3(0.42, 0.42, 0), _mats["paint_green"])
 	_box(m, "ControlLamp", Vector3(0.12, 0.08, 0.04), Vector3(0.42, 0.52, 0.13), _mats["glow_green"])
 	_cyl(m, "Cable", 0.035, 0.035, 0.6, Vector3(0.25, 0.34, 0.1), _mats["metal_dark"], Vector3(0, 0, 90), 6)
+	# Brass sun mark on the control box.
+	_sph(m, "SunMark", 0.08, 0.16, Vector3(0.42, 0.68, 0.0), _mats["sun_glow"], Vector3.ZERO, 6, 3)
 	return m
 
 
@@ -263,6 +297,8 @@ func _wind_turbine() -> Node3D:
 	_box(m, "Foundation", Vector3(1.1, 0.24, 1.1), Vector3(0, 0.12, 0), _mats["stone"])
 	_cyl(m, "TowerBase", 0.26, 0.34, 0.4, Vector3(0, 0.44, 0), _mats["paint_teal"], Vector3.ZERO, 10)
 	_cyl(m, "Tower", 0.10, 0.22, 4.1, Vector3(0, 2.65, 0), _mats["cream"], Vector3.ZERO, 10)
+	_cyl(m, "TowerBandA", 0.205, 0.215, 0.18, Vector3(0, 1.25, 0), _mats["paint_teal"], Vector3.ZERO, 10)
+	_cyl(m, "TowerBandB", 0.155, 0.165, 0.16, Vector3(0, 3.45, 0), _mats["paint_teal"], Vector3.ZERO, 10)
 	_box(m, "Nacelle", Vector3(0.42, 0.36, 0.9), Vector3(0, 4.82, 0.18), _mats["cream"])
 	_box(m, "TailFin", Vector3(0.07, 0.5, 0.42), Vector3(0, 5.06, -0.42), _mats["paint_teal"])
 	var rotor: Node3D = Node3D.new()
@@ -458,7 +494,7 @@ func _skydeer() -> Node3D:
 	_box(m, "TineL", Vector3(0.05, 0.2, 0.05), Vector3(-0.28, 2.12, 0.74), _mats["gold"], Vector3(0, 0, -30))
 	_box(m, "TineR", Vector3(0.05, 0.2, 0.05), Vector3(0.28, 2.12, 0.74), _mats["gold"], Vector3(0, 0, 30))
 	_sph(m, "Tail", 0.08, 0.2, Vector3(0, 1.02, -0.66), _mats["fur_light"], Vector3.ZERO, 6, 3)
-	_box(m, "Blanket", Vector3(0.56, 0.06, 0.6), Vector3(0, 1.29, -0.05), _mats["paint_teal"])
+	_box(m, "Blanket", Vector3(0.56, 0.06, 0.62), Vector3(0, 1.29, -0.05), _mats["paint_teal"])
 	_box(m, "Bundle", Vector3(0.4, 0.2, 0.34), Vector3(0, 1.42, -0.08), _mats["plank"])
 	_sph(m, "EyeL", 0.03, 0.06, Vector3(-0.14, 1.63, 0.98), _mats["metal_dark"], Vector3.ZERO, 5, 3)
 	_sph(m, "EyeR", 0.03, 0.06, Vector3(0.14, 1.63, 0.98), _mats["metal_dark"], Vector3.ZERO, 5, 3)
@@ -528,4 +564,311 @@ func _oven() -> Node3D:
 	_box(m, "PeelHandle", Vector3(0.06, 0.06, 1.1), Vector3(1.02, 0.5, 0.2), _mats["wood_dark"], Vector3(-12, 0, 0))
 	_box(m, "PeelBlade", Vector3(0.3, 0.04, 0.34), Vector3(1.02, 0.61, -0.5), _mats["frame"], Vector3(-12, 0, 0))
 	_box(m, "SideTable", Vector3(0.5, 0.08, 0.8), Vector3(0.98, 0.44, 0.2), _mats["plank"])
+	return m
+
+
+# --- Solar-punk world and decor models --------------------------------------
+
+func _airship() -> Node3D:
+	var m: Node3D = Node3D.new()
+	# Landing skids and hull.
+	for i in 2:
+		var sx: float = -0.62 if i == 0 else 0.62
+		_box(m, "Skid%d" % i, Vector3(0.16, 0.16, 2.9), Vector3(sx, 0.08, 0), _mats["wood_dark"])
+		for j in 2:
+			_box(m, "Strut%d_%d" % [i, j], Vector3(0.12, 0.5, 0.12), Vector3(sx, 0.35, -0.85 + float(j) * 1.7), _mats["brass"])
+	_box(m, "HullLow", Vector3(1.3, 0.42, 2.7), Vector3(0, 0.72, -0.05), _mats["wood"])
+	_box(m, "HullTrim", Vector3(1.42, 0.1, 2.84), Vector3(0, 0.93, -0.05), _mats["brass"])
+	_box(m, "Bow", Vector3(0.5, 0.34, 0.7), Vector3(0, 0.78, 1.55), _mats["copper"], Vector3(-18, 0, 0))
+	_box(m, "Cabin", Vector3(1.5, 0.62, 2.2), Vector3(0, 1.28, -0.1), _mats["paint_green"])
+	_box(m, "CabinStripe", Vector3(1.54, 0.1, 2.24), Vector3(0, 1.02, -0.1), _mats["ivory"])
+	_box(m, "Deck", Vector3(1.66, 0.12, 2.4), Vector3(0, 1.64, -0.1), _mats["plank"])
+	_box(m, "RailL", Vector3(0.07, 0.34, 2.2), Vector3(-0.78, 1.86, -0.1), _mats["brass"])
+	_box(m, "RailR", Vector3(0.07, 0.34, 2.2), Vector3(0.78, 1.86, -0.1), _mats["brass"])
+	for i in 3:
+		var z: float = -0.85 + float(i) * 0.72
+		_box(m, "WinL%d" % i, Vector3(0.05, 0.3, 0.42), Vector3(-0.76, 1.32, z), _mats["glow_warm"])
+		_box(m, "WinR%d" % i, Vector3(0.05, 0.3, 0.42), Vector3(0.76, 1.32, z), _mats["glow_warm"])
+	_box(m, "BowLamp", Vector3(0.26, 0.26, 0.26), Vector3(0, 1.08, 1.9), _mats["glow_warm"])
+	# Envelope with leaf patches and brass bands.
+	var env: MeshInstance3D = _sph(m, "Envelope", 2.0, 4.0, Vector3(0, 5.35, -0.2), _mats["ivory"], Vector3.ZERO, 12, 6)
+	env.scale = Vector3(0.86, 0.82, 1.95)
+	var leaf_a: MeshInstance3D = _sph(m, "LeafPatchA", 0.9, 1.8, Vector3(-0.72, 6.35, 0.7), _mats["leaf_light"], Vector3.ZERO, 9, 4)
+	leaf_a.scale = Vector3(0.72, 0.6, 1.5)
+	var leaf_b: MeshInstance3D = _sph(m, "LeafPatchB", 0.9, 1.8, Vector3(0.7, 6.42, -0.9), _mats["paint_teal"], Vector3.ZERO, 9, 4)
+	leaf_b.scale = Vector3(0.68, 0.58, 1.35)
+	var leaf_c: MeshInstance3D = _sph(m, "LeafPatchC", 0.8, 1.6, Vector3(0.55, 6.25, 1.25), _mats["paint_green"], Vector3.ZERO, 9, 4)
+	leaf_c.scale = Vector3(0.6, 0.55, 1.2)
+	var bands: Array = [[-1.55, 1.42, "paint_teal"], [-0.1, 1.74, "brass"], [1.35, 1.48, "paint_teal"]]
+	for i in bands.size():
+		var b: Array = bands[i]
+		_cyl(m, "Band%d" % i, float(b[1]), float(b[1]), 0.2, Vector3(0, 5.35, -0.2 + float(b[0])), _mats[str(b[2])], Vector3(90, 0, 0), 14)
+	# Tail fins and solar wings.
+	_box(m, "FinTop", Vector3(0.12, 1.6, 1.5), Vector3(0, 6.7, -3.05), _mats["paint_teal"], Vector3(-18, 0, 0))
+	_box(m, "FinTopSolar", Vector3(0.07, 0.7, 1.0), Vector3(0, 6.85, -3.1), _mats["solar"], Vector3(-18, 0, 0))
+	_box(m, "FinL", Vector3(1.5, 0.12, 1.4), Vector3(-1.25, 5.35, -3.05), _mats["paint_green"], Vector3(0, 0, 16))
+	_box(m, "FinR", Vector3(1.5, 0.12, 1.4), Vector3(1.25, 5.35, -3.05), _mats["paint_green"], Vector3(0, 0, -16))
+	_box(m, "FinTipL", Vector3(0.36, 0.16, 1.44), Vector3(-1.95, 5.14, -3.05), _mats["gold"], Vector3(0, 0, 16))
+	_box(m, "FinTipR", Vector3(0.36, 0.16, 1.44), Vector3(1.95, 5.14, -3.05), _mats["gold"], Vector3(0, 0, -16))
+	for i in 2:
+		var side: float = -1.0 if i == 0 else 1.0
+		_box(m, "WingFrame%d" % i, Vector3(1.75, 0.07, 1.15), Vector3(side * 1.75, 1.62, -0.2), _mats["frame"], Vector3(0, 0, side * -12.0))
+		_box(m, "WingCellA%d" % i, Vector3(0.72, 0.07, 0.96), Vector3(side * 1.45, 1.69, -0.2), _mats["solar"], Vector3(0, 0, side * -12.0))
+		_box(m, "WingCellB%d" % i, Vector3(0.72, 0.07, 0.96), Vector3(side * 2.22, 1.52, -0.2), _mats["solar"], Vector3(0, 0, side * -12.0))
+		_cyl(m, "WingStrut%d" % i, 0.045, 0.045, 1.1, Vector3(side * 1.25, 1.42, -0.2), _mats["brass"], Vector3(0, 0, side * -58.0), 6)
+	# Rigging.
+	for i in 4:
+		var rx: float = -0.62 if i % 2 == 0 else 0.62
+		var rz: float = -0.95 if i < 2 else 0.75
+		_cyl(m, "Rig%d" % i, 0.035, 0.045, 2.15, Vector3(rx, 2.72, rz - 0.2), _mats["brass"], Vector3(0, 0, -6.0 if rx > 0.0 else 6.0), 6)
+	# Rear propeller.
+	var rotor: Node3D = Node3D.new()
+	rotor.name = "Rotor"
+	rotor.position = Vector3(0, 1.25, -1.45)
+	m.add_child(rotor)
+	_sph(rotor, "Hub", 0.16, 0.4, Vector3.ZERO, _mats["brass"], Vector3(90, 0, 0), 8, 4)
+	for i in 3:
+		var a: float = float(i) * TAU / 3.0
+		var d: Vector3 = Vector3(-sin(a), cos(a), 0.0)
+		var blade: MeshInstance3D = _box(rotor, "Blade%d" % i, Vector3(0.22, 1.25, 0.06), Vector3.ZERO, _mats["plank"])
+		blade.rotation_degrees = Vector3(0, 0, rad_to_deg(a))
+		blade.position = d * 0.62
+	# Mast flag and tail light.
+	_cyl(m, "Mast", 0.035, 0.05, 1.0, Vector3(0, 7.85, 0.9), _mats["wood_dark"], Vector3.ZERO, 6)
+	_box(m, "Flag", Vector3(0.62, 0.34, 0.05), Vector3(0.32, 8.15, 0.9), _mats["sunset"])
+	_sph(m, "TopLight", 0.14, 0.28, Vector3(0, 8.15, -2.9), _mats["sun_glow"], Vector3.ZERO, 6, 3)
+	return m
+
+
+func _cottage() -> Node3D:
+	var m: Node3D = Node3D.new()
+	_box(m, "Foundation", Vector3(4.5, 0.5, 3.9), Vector3(0, 0.25, 0), _mats["stone"])
+	_box(m, "Step", Vector3(1.4, 0.2, 0.6), Vector3(0, 0.1, 2.2), _mats["stone_dark"])
+	_box(m, "Walls", Vector3(4.0, 2.2, 3.4), Vector3(0, 1.62, 0), _mats["ivory"])
+	var corners: Array = [Vector3(-1.98, 0, -1.68), Vector3(1.98, 0, -1.68), Vector3(-1.98, 0, 1.68), Vector3(1.98, 0, 1.68)]
+	for i in corners.size():
+		_box(m, "Post%d" % i, Vector3(0.24, 2.3, 0.24), corners[i] + Vector3(0, 1.62, 0), _mats["wood_dark"])
+		_box(m, "PostCap%d" % i, Vector3(0.32, 0.14, 0.32), corners[i] + Vector3(0, 2.8, 0), _mats["plank"])
+	_box(m, "Beam", Vector3(4.3, 0.18, 3.7), Vector3(0, 2.76, 0), _mats["plank"])
+	# Door.
+	_box(m, "DoorFrame", Vector3(1.14, 1.9, 0.12), Vector3(0, 1.45, 1.72), _mats["plank"])
+	_box(m, "Door", Vector3(0.9, 1.7, 0.14), Vector3(0, 1.4, 1.76), _mats["wood"])
+	_box(m, "DoorPanel", Vector3(0.5, 0.7, 0.05), Vector3(0, 1.7, 1.84), _mats["wood_dark"])
+	_sph(m, "Knob", 0.07, 0.14, Vector3(0.32, 1.35, 1.86), _mats["brass"], Vector3.ZERO, 6, 3)
+	_box(m, "DoorLamp", Vector3(0.22, 0.26, 0.2), Vector3(0.82, 2.05, 1.78), _mats["glow_warm"])
+	# Windows with shutters and flower boxes.
+	for i in 2:
+		var sx: float = -1.25 if i == 0 else 1.25
+		_box(m, "WinFrame%d" % i, Vector3(1.1, 0.98, 0.1), Vector3(sx, 1.72, 1.71), _mats["plank"])
+		_box(m, "Win%d" % i, Vector3(0.86, 0.74, 0.06), Vector3(sx, 1.72, 1.77), _mats["glow_warm"])
+		_box(m, "WinBar%d" % i, Vector3(0.06, 0.78, 0.08), Vector3(sx, 1.72, 1.79), _mats["wood_dark"])
+		_box(m, "ShutterL%d" % i, Vector3(0.24, 0.84, 0.08), Vector3(sx - 0.7, 1.72, 1.74), _mats["paint_teal"])
+		_box(m, "ShutterR%d" % i, Vector3(0.24, 0.84, 0.08), Vector3(sx + 0.7, 1.72, 1.74), _mats["paint_teal"])
+		_box(m, "FlowerBox%d" % i, Vector3(1.08, 0.24, 0.3), Vector3(sx, 1.14, 1.86), _mats["wood_dark"])
+		for j in 3:
+			_sph(m, "Flower%d_%d" % [i, j], 0.14, 0.28, Vector3(sx - 0.32 + float(j) * 0.32, 1.32, 1.88), _mats["petal"] if j == 1 else _mats["leaf_light"], Vector3.ZERO, 6, 3)
+	# Living roof: rounded green canopy with skylight and chimney.
+	var roof: MeshInstance3D = _sph(m, "Roof", 2.7, 5.4, Vector3(0, 3.1, -0.1), _mats["leaf"], Vector3.ZERO, 10, 5)
+	roof.scale = Vector3(0.94, 0.42, 0.82)
+	var roof_a: MeshInstance3D = _sph(m, "RoofA", 1.3, 2.6, Vector3(-1.1, 3.2, 0.55), _mats["leaf_light"], Vector3.ZERO, 8, 4)
+	roof_a.scale = Vector3(1.0, 0.6, 0.9)
+	var roof_b: MeshInstance3D = _sph(m, "RoofB", 1.25, 2.5, Vector3(1.05, 3.16, -0.5), _mats["leaf_dark"], Vector3.ZERO, 8, 4)
+	roof_b.scale = Vector3(1.0, 0.58, 0.95)
+	var roof_c: MeshInstance3D = _sph(m, "RoofC", 1.0, 2.0, Vector3(0.3, 3.36, 0.75), _mats["moss"], Vector3.ZERO, 8, 4)
+	roof_c.scale = Vector3(1.0, 0.5, 0.85)
+	_box(m, "Skylight", Vector3(1.1, 0.12, 0.8), Vector3(-0.7, 3.9, 0.3), _mats["frame"], Vector3(-20, 0, 0))
+	_box(m, "SkylightGlass", Vector3(0.92, 0.08, 0.62), Vector3(-0.7, 3.96, 0.3), _mats["solar"], Vector3(-20, 0, 0))
+	_box(m, "Chimney", Vector3(0.52, 1.25, 0.52), Vector3(1.35, 3.55, -0.75), _mats["stone_dark"])
+	_box(m, "ChimneyCap", Vector3(0.72, 0.12, 0.72), Vector3(1.35, 4.22, -0.75), _mats["copper"])
+	_box(m, "ChimneyBand", Vector3(0.6, 0.12, 0.6), Vector3(1.35, 3.72, -0.75), _mats["brass"])
+	_cyl(m, "VanePole", 0.03, 0.04, 0.9, Vector3(-0.2, 4.45, -0.2), _mats["brass"], Vector3.ZERO, 6)
+	_sph(m, "VaneSun", 0.2, 0.4, Vector3(-0.2, 4.95, -0.2), _mats["sun_glow"], Vector3.ZERO, 7, 3)
+	# Porch.
+	for i in 2:
+		var px: float = -0.75 if i == 0 else 0.75
+		_box(m, "PorchPost%d" % i, Vector3(0.14, 2.1, 0.14), Vector3(px, 1.25, 2.28), _mats["wood_dark"])
+	_box(m, "PorchRoof", Vector3(1.9, 0.12, 0.9), Vector3(0, 2.3, 2.15), _mats["plank"], Vector3(-12, 0, 0))
+	_box(m, "PorchLamp", Vector3(0.2, 0.24, 0.2), Vector3(0, 2.08, 2.5), _mats["glow_warm"])
+	return m
+
+
+func _greenhouse() -> Node3D:
+	var m: Node3D = Node3D.new()
+	_box(m, "Base", Vector3(4.4, 0.42, 4.4), Vector3(0, 0.21, 0), _mats["stone"])
+	_box(m, "BaseTrim", Vector3(4.6, 0.14, 4.6), Vector3(0, 0.44, 0), _mats["stone_dark"])
+	_box(m, "Soil", Vector3(3.8, 0.16, 3.8), Vector3(0, 0.56, 0), _mats["soil"])
+	# See-through glass dome (the one place where the game uses alpha).
+	var glass: StandardMaterial3D = StandardMaterial3D.new()
+	glass.resource_name = "glass_pane"
+	glass.albedo_color = Color(0.60, 0.90, 0.95, 0.34)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.08
+	glass.metallic = 0.25
+	glass.emission_enabled = true
+	glass.emission = Color(0.35, 0.80, 0.85)
+	glass.emission_energy_multiplier = 0.25
+	var dome: MeshInstance3D = _sph(m, "GlassDome", 2.0, 4.0, Vector3(0, 1.05, 0), glass, Vector3.ZERO, 14, 7)
+	dome.scale = Vector3(1.0, 0.86, 1.0)
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Brass ribs that follow the dome.
+	_torus(m, "Rib0", 1.93, 2.05, Vector3(0, 0.98, 0), _mats["brass"], Vector3.ZERO, 18, 6)
+	_torus(m, "Rib1", 1.86, 1.98, Vector3(0, 1.5, 0), _mats["brass"], Vector3.ZERO, 18, 6)
+	_torus(m, "Rib2", 1.59, 1.71, Vector3(0, 2.0, 0), _mats["brass"], Vector3.ZERO, 16, 6)
+	_torus(m, "Rib3", 1.09, 1.21, Vector3(0, 2.45, 0), _mats["brass"], Vector3.ZERO, 14, 6)
+	_box(m, "DoorFrame", Vector3(1.2, 1.55, 0.16), Vector3(0, 1.2, 1.92), _mats["brass"])
+	_box(m, "DoorGlass", Vector3(0.92, 1.3, 0.08), Vector3(0, 1.2, 1.98), _mats["glow_warm"])
+	_sph(m, "DoorKnob", 0.07, 0.14, Vector3(0.36, 1.15, 2.04), _mats["brass"], Vector3.ZERO, 6, 3)
+	# Plants and a small sun tree inside.
+	var spots: Array = [Vector3(-0.9, 0.6, -0.5), Vector3(0.8, 0.6, -0.7), Vector3(0.5, 0.6, 0.8), Vector3(-0.8, 0.6, 0.7), Vector3(0, 0.6, -0.1)]
+	for i in spots.size():
+		var p: Vector3 = spots[i]
+		if i == 4:
+			_cyl(m, "TreeTrunk", 0.1, 0.16, 1.5, p + Vector3(0, 0.75, 0), _mats["bark_light"], Vector3.ZERO, 7)
+			_sph(m, "TreeCrown", 0.85, 1.5, p + Vector3(0, 1.95, 0), _mats["leaf_light"], Vector3.ZERO, 9, 4)
+			_sph(m, "TreePodA", 0.15, 0.3, p + Vector3(0.55, 1.75, 0.4), _mats["sun_glow"], Vector3.ZERO, 6, 3)
+			_sph(m, "TreePodB", 0.13, 0.26, p + Vector3(-0.5, 2.05, -0.3), _mats["sun_glow"], Vector3.ZERO, 6, 3)
+		else:
+			_sph(m, "Plant%d" % i, 0.34, 0.55, p + Vector3(0, 0.3, 0), _mats["leaf"] if i % 2 == 0 else _mats["leaf_light"], Vector3.ZERO, 7, 3)
+			_sph(m, "Bloom%d" % i, 0.15, 0.3, p + Vector3(0.05, 0.68, 0.05), _mats["petal"] if i % 2 == 0 else _mats["berry"], Vector3.ZERO, 6, 3)
+	_sph(m, "TopFinial", 0.22, 0.44, Vector3(0, 2.9, 0), _mats["sun_glow"], Vector3.ZERO, 7, 3)
+	return m
+
+
+func _solar_lantern() -> Node3D:
+	var m: Node3D = Node3D.new()
+	_cyl(m, "Base", 0.26, 0.36, 0.28, Vector3(0, 0.14, 0), _mats["stone"], Vector3.ZERO, 8)
+	_cyl(m, "BaseTrim", 0.31, 0.31, 0.08, Vector3(0, 0.3, 0), _mats["brass"], Vector3.ZERO, 10)
+	_cyl(m, "Post", 0.07, 0.11, 2.3, Vector3(0, 1.48, 0), _mats["wood_dark"], Vector3.ZERO, 8)
+	_cyl(m, "PostRingA", 0.12, 0.12, 0.09, Vector3(0, 0.72, 0), _mats["brass"], Vector3.ZERO, 8)
+	_cyl(m, "PostRingB", 0.115, 0.115, 0.09, Vector3(0, 1.85, 0), _mats["brass"], Vector3.ZERO, 8)
+	# Curved arm with hanging lantern.
+	_box(m, "Arm", Vector3(0.95, 0.09, 0.09), Vector3(0.36, 2.62, 0), _mats["brass"])
+	_cyl(m, "Hook", 0.025, 0.025, 0.22, Vector3(0.72, 2.5, 0), _mats["brass"], Vector3.ZERO, 5)
+	_cone(m, "LanternTop", 0.24, 0.18, Vector3(0.72, 2.36, 0), _mats["brass"], Vector3.ZERO, 8)
+	_box(m, "LanternGlow", Vector3(0.3, 0.38, 0.3), Vector3(0.72, 2.12, 0), _mats["glow_warm"])
+	_box(m, "LanternFoot", Vector3(0.34, 0.07, 0.34), Vector3(0.72, 1.9, 0), _mats["brass"])
+	for i in 4:
+		var sx: float = -0.17 if i % 2 == 0 else 0.17
+		var sz: float = -0.17 if i < 2 else 0.17
+		_box(m, "LanternBar%d" % i, Vector3(0.04, 0.42, 0.04), Vector3(0.72 + sx, 2.12, sz), _mats["brass"])
+	# Solar cap on top of the post.
+	_box(m, "SolarFrame", Vector3(0.62, 0.07, 0.5), Vector3(0, 2.86, 0), _mats["frame"], Vector3(-16, 0, 0))
+	_box(m, "SolarCell", Vector3(0.48, 0.05, 0.36), Vector3(0, 2.91, 0), _mats["solar"], Vector3(-16, 0, 0))
+	_sph(m, "CapLight", 0.08, 0.16, Vector3(0, 3.02, -0.1), _mats["sun_glow"], Vector3.ZERO, 6, 3)
+	# Flower basket on the other side.
+	_box(m, "BasketArm", Vector3(0.5, 0.08, 0.08), Vector3(-0.24, 2.35, 0), _mats["brass"])
+	_sph(m, "Basket", 0.24, 0.3, Vector3(-0.5, 2.05, 0), _mats["plank"], Vector3.ZERO, 7, 3)
+	_sph(m, "BasketLeaf", 0.29, 0.3, Vector3(-0.5, 2.18, 0), _mats["leaf_light"], Vector3.ZERO, 7, 3)
+	_sph(m, "BasketBloomA", 0.09, 0.18, Vector3(-0.4, 2.32, 0.12), _mats["petal"], Vector3.ZERO, 5, 3)
+	_sph(m, "BasketBloomB", 0.08, 0.16, Vector3(-0.62, 2.3, -0.08), _mats["berry"], Vector3.ZERO, 5, 3)
+	return m
+
+
+func _solar_flower() -> Node3D:
+	var m: Node3D = Node3D.new()
+	_cone(m, "Stem", 0.075, 1.35, Vector3(0, 0.675, 0), _mats["paint_green"], Vector3.ZERO, 7)
+	var leaf_a: MeshInstance3D = _sph(m, "LeafA", 0.3, 0.6, Vector3(0.3, 0.5, 0.05), _mats["leaf_light"], Vector3(0, 0, -32), 7, 3)
+	leaf_a.scale = Vector3(1.5, 0.5, 0.9)
+	var leaf_b: MeshInstance3D = _sph(m, "LeafB", 0.28, 0.56, Vector3(-0.28, 0.72, -0.08), _mats["leaf"], Vector3(0, 30, 32), 7, 3)
+	leaf_b.scale = Vector3(1.5, 0.5, 0.9)
+	# Side bloom.
+	_cyl(m, "SideStem", 0.035, 0.045, 0.62, Vector3(-0.22, 0.92, 0.12), _mats["paint_green"], Vector3(0, 0, 34), 6)
+	_sph(m, "SideCore", 0.13, 0.26, Vector3(-0.42, 1.18, 0.16), _mats["sun_glow"], Vector3.ZERO, 6, 3)
+	for i in 6:
+		var a: float = float(i) * TAU / 6.0
+		var petal: MeshInstance3D = _sph(m, "SidePetal%d" % i, 0.11, 0.22, Vector3(-0.42 + cos(a) * 0.2, 1.18 + sin(a) * 0.2, 0.16), _mats["petal"], Vector3(0, 0, rad_to_deg(a)), 6, 3)
+		petal.scale = Vector3(1.5, 0.55, 1.0)
+	# Main flower head, tilted up toward the sun.
+	var head: Node3D = Node3D.new()
+	head.name = "Head"
+	head.position = Vector3(0, 1.42, 0)
+	head.rotation_degrees = Vector3(-24, 0, 0)
+	m.add_child(head)
+	_cyl(head, "Collar", 0.18, 0.12, 0.14, Vector3(0, -0.14, 0), _mats["brass"], Vector3.ZERO, 8)
+	_sph(head, "Core", 0.21, 0.42, Vector3(0, 0, 0), _mats["sun_glow"], Vector3.ZERO, 8, 4)
+	for i in 9:
+		var a: float = float(i) * TAU / 9.0
+		var petal2: MeshInstance3D = _sph(head, "Petal%d" % i, 0.2, 0.4, Vector3(cos(a) * 0.42, sin(a) * 0.42, 0.0), _mats["petal"] if i % 2 == 0 else _mats["sunset"], Vector3(0, 0, rad_to_deg(a) + 90.0), 7, 3)
+		petal2.scale = Vector3(1.7, 0.42, 0.7)
+	return m
+
+
+func _solar_tree() -> Node3D:
+	var m: Node3D = Node3D.new()
+	_cyl(m, "Trunk", 0.2, 0.36, 3.5, Vector3(0, 1.75, 0), _mats["bark_light"], Vector3.ZERO, 8)
+	_cyl(m, "RootA", 0.12, 0.26, 0.5, Vector3(0.34, 0.2, 0.12), _mats["bark_light"], Vector3(0, 0, -42), 6)
+	_cyl(m, "RootB", 0.12, 0.26, 0.5, Vector3(-0.34, 0.2, -0.1), _mats["bark_light"], Vector3(0, 0, 42), 6)
+	_cyl(m, "RootC", 0.11, 0.24, 0.48, Vector3(0, 0.2, 0.36), _mats["bark_light"], Vector3(42, 0, 0), 6)
+	_cyl(m, "RingA", 0.29, 0.31, 0.1, Vector3(0, 1.2, 0), _mats["brass"], Vector3.ZERO, 8)
+	_cyl(m, "RingB", 0.23, 0.25, 0.1, Vector3(0, 2.2, 0), _mats["brass"], Vector3.ZERO, 8)
+	_cyl(m, "BranchA", 0.07, 0.12, 1.5, Vector3(0.55, 3.05, 0.1), _mats["bark_light"], Vector3(0, 0, -52), 6)
+	_cyl(m, "BranchB", 0.06, 0.1, 1.3, Vector3(-0.48, 3.3, -0.1), _mats["bark_light"], Vector3(0, 0, 55), 6)
+	var c1: MeshInstance3D = _sph(m, "CanopyMain", 1.6, 2.0, Vector3(0, 4.6, 0), _mats["leaf"], Vector3.ZERO, 9, 5)
+	c1.scale = Vector3(1.0, 0.82, 1.0)
+	var c2: MeshInstance3D = _sph(m, "CanopyA", 1.2, 1.6, Vector3(1.0, 4.1, 0.3), _mats["leaf_light"], Vector3.ZERO, 8, 4)
+	c2.scale = Vector3(1.0, 0.82, 1.0)
+	var c3: MeshInstance3D = _sph(m, "CanopyB", 1.15, 1.5, Vector3(-0.95, 4.3, -0.35), _mats["paint_teal"], Vector3.ZERO, 8, 4)
+	c3.scale = Vector3(1.0, 0.82, 1.0)
+	var c4: MeshInstance3D = _sph(m, "CanopyC", 0.95, 1.3, Vector3(0.1, 5.55, -0.1), _mats["leaf_light"], Vector3.ZERO, 8, 4)
+	c4.scale = Vector3(1.0, 0.8, 1.0)
+	# Hanging sun lanterns.
+	var pods: Array = [Vector3(1.35, 3.55, 0.55), Vector3(-1.3, 3.72, 0.35), Vector3(0.3, 3.45, 1.2), Vector3(-0.35, 3.9, -1.15), Vector3(0.55, 5.1, 0.95)]
+	for i in pods.size():
+		var p: Vector3 = pods[i]
+		_cyl(m, "PodString%d" % i, 0.015, 0.015, 0.3, p + Vector3(0, 0.2, 0), _mats["brass"], Vector3.ZERO, 5)
+		_sph(m, "Pod%d" % i, 0.16, 0.32, p, _mats["sun_glow"], Vector3.ZERO, 6, 3)
+	return m
+
+
+func _sun_bench() -> Node3D:
+	var m: Node3D = Node3D.new()
+	for i in 2:
+		var sx: float = -0.74 if i == 0 else 0.74
+		_box(m, "Leg%d" % i, Vector3(0.14, 0.56, 0.56), Vector3(sx, 0.28, 0), _mats["paint_green"])
+		_box(m, "LegFoot%d" % i, Vector3(0.24, 0.1, 0.64), Vector3(sx, 0.05, 0), _mats["brass"])
+		_box(m, "BackPost%d" % i, Vector3(0.12, 0.72, 0.12), Vector3(sx, 0.84, -0.32), _mats["paint_green"], Vector3(-12, 0, 0))
+		_box(m, "Arm%d" % i, Vector3(0.16, 0.08, 0.62), Vector3(sx, 0.72, 0.02), _mats["plank"])
+	for i in 3:
+		_box(m, "SeatSlat%d" % i, Vector3(1.86, 0.07, 0.17), Vector3(0, 0.56, -0.2 + float(i) * 0.2), _mats["plank"])
+		_box(m, "BackSlat%d" % i, Vector3(1.86, 0.16, 0.07), Vector3(0, 0.82 + float(i) * 0.22, -0.32 - float(i) * 0.05), _mats["plank"], Vector3(-12, 0, 0))
+	# Sun disc on the back and a small lantern on one arm.
+	_sph(m, "SunMedallion", 0.17, 0.1, Vector3(0, 1.18, -0.37), _mats["sun_glow"], Vector3(-12, 0, 0), 8, 3)
+	_cyl(m, "LampPost", 0.035, 0.035, 0.34, Vector3(0.74, 0.92, 0.24), _mats["brass"], Vector3.ZERO, 6)
+	_box(m, "LampGlass", Vector3(0.16, 0.2, 0.16), Vector3(0.74, 1.16, 0.24), _mats["glow_warm"])
+	_box(m, "LampRoof", Vector3(0.22, 0.05, 0.22), Vector3(0.74, 1.28, 0.24), _mats["brass"])
+	# Side planter with flowers.
+	_box(m, "Planter", Vector3(0.5, 0.34, 0.5), Vector3(-1.16, 0.17, 0.1), _mats["terracotta"])
+	_sph(m, "PlanterLeaf", 0.34, 0.36, Vector3(-1.16, 0.44, 0.1), _mats["leaf_light"], Vector3.ZERO, 7, 3)
+	_sph(m, "PlanterBloomA", 0.1, 0.2, Vector3(-1.08, 0.66, 0.2), _mats["petal"], Vector3.ZERO, 5, 3)
+	_sph(m, "PlanterBloomB", 0.09, 0.18, Vector3(-1.26, 0.64, 0.0), _mats["berry"], Vector3.ZERO, 5, 3)
+	return m
+
+
+func _solar_fountain() -> Node3D:
+	var m: Node3D = Node3D.new()
+	_cyl(m, "Basin", 1.5, 1.68, 0.52, Vector3(0, 0.26, 0), _mats["stone"], Vector3.ZERO, 14)
+	_cyl(m, "BasinTrim", 1.7, 1.7, 0.12, Vector3(0, 0.54, 0), _mats["stone_dark"], Vector3.ZERO, 14)
+	_torus(m, "BasinRing", 1.56, 1.78, Vector3(0, 0.58, 0), _mats["brass"], Vector3.ZERO, 20, 6)
+	_cyl(m, "Water", 1.34, 1.34, 0.08, Vector3(0, 0.56, 0), _mats["glass"], Vector3.ZERO, 16)
+	# Stepped brass fountain column.
+	_cyl(m, "Column", 0.34, 0.5, 1.0, Vector3(0, 1.05, 0), _mats["stone_dark"], Vector3.ZERO, 10)
+	_cyl(m, "BowlLow", 0.86, 0.3, 0.22, Vector3(0, 1.6, 0), _mats["brass"], Vector3.ZERO, 12)
+	_cyl(m, "BowlWater", 0.76, 0.76, 0.05, Vector3(0, 1.72, 0), _mats["glass"], Vector3.ZERO, 12)
+	_cyl(m, "Stem", 0.15, 0.22, 0.8, Vector3(0, 2.08, 0), _mats["stone_dark"], Vector3.ZERO, 8)
+	_cyl(m, "BowlTop", 0.52, 0.2, 0.16, Vector3(0, 2.52, 0), _mats["brass"], Vector3.ZERO, 10)
+	_sph(m, "SunOrb", 0.27, 0.54, Vector3(0, 2.86, 0), _mats["sun_glow"], Vector3.ZERO, 9, 4)
+	# Brass sun rays around the orb.
+	for i in 6:
+		var a: float = float(i) * TAU / 6.0
+		_box(m, "Ray%d" % i, Vector3(0.08, 0.34, 0.08), Vector3(cos(a) * 0.44, 2.86 + sin(a) * 0.44, 0), _mats["gold"], Vector3(0, 0, rad_to_deg(a) - 90.0))
+	# Falling water drops and flowers around the basin.
+	for i in 8:
+		var a: float = float(i) * TAU / 8.0 + 0.2
+		_sph(m, "Drop%d" % i, 0.07, 0.2, Vector3(cos(a) * 1.05, 1.25 - float(i % 3) * 0.22, sin(a) * 1.05), _mats["glass"], Vector3.ZERO, 5, 3)
+	for i in 4:
+		var a: float = float(i) * TAU / 4.0 + PI * 0.25
+		var p: Vector3 = Vector3(cos(a) * 1.9, 0.0, sin(a) * 1.9)
+		_box(m, "Planter%d" % i, Vector3(0.56, 0.3, 0.56), p + Vector3(0, 0.15, 0), _mats["terracotta"])
+		_sph(m, "PlanterLeaf%d" % i, 0.32, 0.36, p + Vector3(0, 0.42, 0), _mats["leaf_light"], Vector3.ZERO, 6, 3)
+		_sph(m, "PlanterBloom%d" % i, 0.11, 0.22, p + Vector3(0, 0.64, 0), _mats["petal"] if i % 2 == 0 else _mats["berry"], Vector3.ZERO, 5, 3)
 	return m
