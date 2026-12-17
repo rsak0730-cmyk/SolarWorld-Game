@@ -387,8 +387,7 @@ func _mill() -> Node3D:
 	_cyl(m, "BandHigh", 0.63, 0.63, 0.12, Vector3(0, 2.1, 0), _mats["wood_dark"], Vector3.ZERO, 12)
 	_box(m, "Door", Vector3(0.5, 0.85, 0.1), Vector3(0, 0.72, 0.78), _mats["wood_dark"])
 	_box(m, "Window", Vector3(0.3, 0.3, 0.08), Vector3(0, 1.65, 0.62), _mats["glow_warm"])
-	_box(m, "Roof", Vector3(0.98, 0.5, 0.98), Vector3(0, 2.62, 0), _mats["paint_teal"], Vector3(45, 0, 0))
-	_cone(m, "RoofCone", 0.98, 1.0, Vector3(0, 2.95, 0), _mats["paint_teal"], Vector3.ZERO, 12)
+	_cone(m, "Roof", 0.98, 1.0, Vector3(0, 2.95, 0), _mats["paint_teal"], Vector3.ZERO, 12)
 	_cyl(m, "Axle", 0.08, 0.08, 0.55, Vector3(0, 2.32, 0.75), _mats["wood_dark"], Vector3(90, 0, 0), 6)
 	var rotor: Node3D = Node3D.new()
 	rotor.name = "Rotor"
