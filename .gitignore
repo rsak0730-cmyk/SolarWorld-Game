@@ -1,0 +1,19 @@
+# Godot
+.godot/
+*.import
+build/
+export/
+*.apk
+*.aab
+*.pck
+
+# Signing and secrets
+*.keystore
+*.jks
+*.p12
+.env
+*.key
+
+# OS
+.DS_Store
+Thumbs.db
