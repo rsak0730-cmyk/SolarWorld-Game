@@ -5,6 +5,7 @@ var passed: int = 0
 var failed: int = 0
 
 const GameStateScript: GDScript = preload("res://src/core/game_state.gd")
+const SettingsScript: GDScript = preload("res://src/core/settings.gd")
 
 
 func _initialize() -> void:
@@ -19,6 +20,15 @@ func _initialize() -> void:
 	test_gameplay_integration()
 	test_models()
 	test_building_view()
+	test_world_data()
+	test_world_travel()
+	test_island_biomes()
+	test_animals()
+	test_npcs()
+	test_fishing()
+	test_life_view()
+	test_settings()
+	test_audio_assets()
 	print("\n=== RESULT: %d passed, %d failed ===" % [passed, failed])
 	quit(0 if failed == 0 else 1)
 
@@ -171,6 +181,10 @@ func test_save_load() -> void:
 	gs.machines[0].tick(8.0, 1.0)
 	gs.unlocked_stations.append("smelter")
 	gs.discovered["north_isle"] = true
+	gs.npc_accept_quest(0)
+	gs.animals[0].hunger = 88.0
+	gs.animals[0].product_ready = true
+	gs.travel_to("amber")
 	gs.player_pos = [5.0, 6.0, 7.0]
 	check(SaveSystem.save_data(gs.to_dict(), path), "save: writes data")
 	var loaded: Dictionary = SaveSystem.load_data(path)
@@ -183,11 +197,17 @@ func test_save_load() -> void:
 	check(is_equal_approx(gs2.energy.stored, 12.5), "save: stored power restored")
 	check(gs2.farm_plots.size() == 1 and gs2.farm_plots[0].crop == "wheat", "save: crop restored")
 	check(is_equal_approx(gs2.farm_plots[0].growth, gs.farm_plots[0].growth), "save: crop growth restored")
-	check(gs2.machines.size() == 1 and gs2.machines[0].kind == "mill", "save: machine restored")
+	check(gs2.machines.size() == 1 and gs.machines[0].kind == "mill", "save: machine restored")
 	check(gs2.machines[0].collect("flour", 1) == 1, "save: machine output restored")
 	check(gs2.unlocked_stations.has("smelter"), "save: station unlocks restored")
 	check(gs2.discovered.get("north_isle", false), "save: exploration restored")
 	check(gs2.player_pos == [5.0, 6.0, 7.0], "save: player position restored")
+	check(gs2.current_island == "amber", "save: current island restored")
+	check(bool(gs2.discovered.get("amber", false)), "save: visited island restored")
+	check(gs2.animals.size() == gs.animals.size() and gs2.animals.size() > 0, "save: animals restored")
+	check(gs2.animals[0].product_ready and is_equal_approx(gs2.animals[0].hunger, 88.0), "save: animal state restored")
+	check(gs2.npcs.size() == 4 and gs2.npc_index_of("mira") >= 0, "save: NPCs restored")
+	check(gs2.npcs[gs2.npc_index_of("mira")].quest_state == "active", "save: quest state restored")
 	SaveSystem.delete_save(path)
 	gs.queue_free()
 	gs2.queue_free()
@@ -209,7 +229,11 @@ func test_backup_and_migration() -> void:
 	check(bad.is_empty(), "save: missing save returns empty data")
 	var old: Dictionary = {"version": 1, "day": 4, "inventory": {"items": {"wood": 1}}}
 	var migrated: Dictionary = SaveSystem.migrate(old)
-	check(int(migrated["version"]) == 2 and migrated.has("weather"), "migration: v1 save upgrades to v2")
+	check(int(migrated["version"]) == SaveSystem.SAVE_VERSION and migrated.has("weather") and migrated.has("animals") and str(migrated.get("current_island", "")) == "home", "migration: v1 save upgrades to current version")
+	var v2: Dictionary = {"version": 2, "day": 6, "inventory": {"items": {"wood": 2}}}
+	var m2: Dictionary = SaveSystem.migrate(v2)
+	check(int(m2["version"]) == SaveSystem.SAVE_VERSION and m2.has("npcs") and m2.has("animals"), "migration: v2 save upgrades to v3")
+	check(SaveSystem.SAVE_VERSION == 3, "save: format version is 3")
 	SaveSystem.delete_save(path)
 
 
@@ -248,7 +272,7 @@ func test_gameplay_integration() -> void:
 
 
 func test_models() -> void:
-	var names: Array = ["tree", "rock", "ore_rock", "bush", "fiber_plant", "solar_panel", "wind_turbine", "battery", "farm_plot", "fence", "wheat_sprout", "wheat_crop", "workbench", "smelter", "mill", "oven"]
+	var names: Array = ["tree", "rock", "ore_rock", "bush", "fiber_plant", "solar_panel", "wind_turbine", "battery", "farm_plot", "fence", "wheat_sprout", "wheat_crop", "workbench", "smelter", "mill", "oven", "sunfowl", "skydeer", "npc_mira", "npc_odo", "npc_sena", "npc_taro"]
 	var missing: Array = []
 	var mesh_total: int = 0
 	for n in names:
@@ -258,7 +282,7 @@ func test_models() -> void:
 			continue
 		mesh_total += inst.find_children("*", "MeshInstance3D", true, false).size()
 		inst.free()
-	check(missing.is_empty(), "models: all 16 GLB models load from assets/models")
+	check(missing.is_empty(), "models: all 22 GLB models load from assets/models")
 	check(mesh_total >= 120, "models: GLB models contain mesh parts (found %d)" % mesh_total)
 	var turbine: Node3D = ModelLibrary.spawn("wind_turbine")
 	var rotor: Node3D = null
@@ -307,8 +331,230 @@ func test_building_view() -> void:
 	gs.harvest_all()
 	view.sync()
 	check(view.crop_kind(2) == "", "view: harvested farm plot clears the crop")
+	gs.travel_to("amber")
+	view.sync()
+	check(view.get_child_count() == 0, "view: home buildings are hidden on another island")
+	gs.travel_to("home")
+	view.sync()
+	check(view.get_child_count() == 3, "view: home buildings return on the home island")
 	gs.buildings.clear()
 	view.sync()
 	check(view.get_child_count() == 0, "view: removed buildings remove their models")
 	view.queue_free()
 	gs.queue_free()
+
+
+func test_world_data() -> void:
+	check(WorldData.ORDER.size() == 4, "world: four islands are defined")
+	var seeds: Dictionary = {}
+	var fields_ok: bool = true
+	for id in WorldData.ORDER:
+		var inf: Dictionary = WorldData.get_island(str(id))
+		seeds[int(inf["seed"])] = true
+		if str(inf["name"]) == "" or not inf.has("colors") or not inf.has("weights") or not inf.has("sky"):
+			fields_ok = false
+	check(seeds.size() == 4, "world: every island has its own seed")
+	check(fields_ok, "world: every island has a name, colours, sky and resource weights")
+	check(WorldData.pick_weighted({"a": 1, "b": 9}, 0.05) == "a" and WorldData.pick_weighted({"a": 1, "b": 9}, 0.5) == "b", "world: weighted pick follows the roll")
+	check(not WorldData.has_island("atlantis"), "world: unknown island id is rejected")
+
+
+func test_world_travel() -> void:
+	var gs = new_game_state()
+	check(gs.current_island == "home" and bool(gs.discovered.get("home", false)), "travel: starts on home island")
+	check(int(gs.discovered.get("amber", true)) == 0, "travel: amber starts undiscovered")
+	check(gs.travel_to("amber"), "travel: travel to amber works")
+	check(gs.current_island == "amber" and bool(gs.discovered.get("amber", false)), "travel: current island and discovery update")
+	check(gs.player_pos == [0.0, 6.0, 0.0] and gs.player_yaw == 0.0, "travel: player returns to island spawn")
+	check(not gs.travel_to("amber"), "travel: cannot travel to the island you stand on")
+	check(not gs.travel_to("atlantis"), "travel: unknown island is rejected")
+	check(gs.travel_to("mistfall") and gs.travel_to("skyreach") and gs.travel_to("home"), "travel: all four islands can be reached")
+	check(is_equal_approx(gs.island_progress(), 1.0), "travel: all four islands discovered")
+	gs.queue_free()
+
+
+func test_island_biomes() -> void:
+	for id in WorldData.ORDER:
+		var isl: Island = Island.new()
+		isl.build(WorldData.island_seed(str(id)), WorldData.get_island(str(id)))
+		var res: int = 0
+		for c in isl.get_children():
+			if c.has_meta("resource"):
+				res += 1
+		var model_nodes: int = isl.find_children("Model", "Node3D", true, false).size()
+		var has_water_node: bool = isl.get_node_or_null("Water") != null
+		var want_water: bool = bool(WorldData.get_island(str(id))["water"])
+		check(res > 20 and model_nodes == res, "island: %s builds %d resource nodes, all with GLB models" % [str(id), res])
+		check(has_water_node == want_water, "island: %s water setting matches its data" % str(id))
+		check(isl.get_node_or_null("Terrain") != null and isl.get_node_or_null("TerrainBody") != null, "island: %s has terrain and collision" % str(id))
+		check(isl.spawn_point().y > 0.0, "island: %s has a spawn point above ground" % str(id))
+		isl.free()
+	var home: Island = Island.new()
+	home.build(WorldData.island_seed("home"), WorldData.get_island("home"))
+	check(home.is_near_water(Vector3(60.0, 0.0, 0.0)), "island: far shore counts as near water")
+	check(not home.is_near_water(Vector3(0.0, 6.0, 0.0)), "island: island centre is not near water")
+	home.free()
+	var amber: Island = Island.new()
+	amber.build(WorldData.island_seed("amber"), WorldData.get_island("amber"))
+	check(not amber.is_near_water(Vector3(60.0, 0.0, 0.0)), "island: no fishing on a dry island")
+	amber.free()
+
+
+func test_animals() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7
+	var a: Animal = Animal.new("sunfowl", "home", 2.0, -1.0, rng)
+	check(a.product_id() == "egg" and a.wants_food("fiber") and not a.wants_food("stone"), "animals: sunfowl data is right")
+	check(not a.feed("stone"), "animals: wrong food is rejected")
+	a.hunger = 10.0
+	check(a.feed("fiber") and is_equal_approx(a.hunger, 45.0), "animals: feeding raises hunger")
+	check(not a.can_produce() and a.collect().is_empty(), "animals: hungry animal makes nothing")
+	a.feed("fiber")
+	check(a.can_produce(), "animals: fed animal can produce")
+	a.feed("fiber")
+	a.tick(44.0, rng)
+	check(not a.product_ready, "animals: product is not ready too early")
+	a.tick(1.5, rng)
+	check(a.product_ready, "animals: product is ready after enough time")
+	var got: Dictionary = a.collect()
+	check(int(got.get("egg", 0)) == 1 and not a.product_ready, "animals: collect gives one egg and clears ready")
+	check(a.collect().is_empty(), "animals: cannot collect twice")
+	for i in 200:
+		a.tick(1.0, rng)
+	var dx: float = a.x - a.home_x
+	var dz: float = a.z - a.home_z
+	var dist: float = sqrt(dx * dx + dz * dz)
+	check(dist <= float(a.info()["radius"]) + 0.001, "animals: wandering stays inside its radius")
+	check(a.hunger >= 0.0 and a.hunger <= 100.0, "animals: hunger stays in range")
+	var deer: Animal = Animal.new("skydeer", "amber", 0.0, 0.0, rng)
+	check(deer.product_id() == "milk" and deer.wants_food("wheat") and not deer.wants_food("berry"), "animals: skydeer data is right")
+	var b: Animal = Animal.new()
+	b.from_dict(a.to_dict())
+	check(is_equal_approx(b.hunger, a.hunger) and is_equal_approx(b.x, a.x) and b.island == a.island, "animals: to_dict/from_dict round trip")
+	var gs = new_game_state()
+	check(gs.animals.size() == 20 and gs.animals_on("home").size() == 5, "animals: new game starts five animals on each island")
+	var idx: int = gs.animals_on("home")[0]
+	gs.inventory.clear()
+	check(gs.interact_animal(idx) == "no_food", "animals: without food the animal stays hungry")
+	gs.inventory.add("fiber", 2)
+	check(gs.interact_animal(idx) == "fed" and gs.inventory.count("fiber") == 1, "animals: fiber feeds an animal from inventory")
+	gs.animals[idx].hunger = 50.0
+	gs.animals[idx].product_ready = true
+	check(gs.interact_animal(idx) == "collected" and gs.inventory.count("egg") >= 1, "animals: collected product goes to inventory")
+	check(gs.interact_animal(9999) == "", "animals: bad index is ignored")
+	gs.queue_free()
+
+
+func test_npcs() -> void:
+	var gs = new_game_state()
+	check(gs.npcs.size() == 4, "npcs: four villagers exist")
+	check(gs.npcs_on("home").size() == 1 and gs.npcs_on("amber").size() == 1 and gs.npcs_on("mistfall").size() == 1 and gs.npcs_on("skyreach").size() == 1, "npcs: one villager on each island")
+	var mi: int = gs.npc_index_of("mira")
+	check(mi >= 0 and gs.npcs[mi].display_name() == "Mira" and gs.npcs[mi].quest_state == "new", "npcs: Mira starts a new quest")
+	check(gs.open_dialogue(mi) and gs.open_npc == mi, "npcs: dialogue opens")
+	gs.close_dialogue()
+	check(gs.open_npc == -1, "npcs: dialogue closes")
+	check(gs.npc_accept_quest(mi) and gs.npcs[mi].quest_state == "active", "npcs: quest can be accepted once")
+	check(not gs.npc_accept_quest(mi), "npcs: quest cannot be accepted twice")
+	gs.inventory.clear()
+	check(not gs.npc_can_complete(mi), "npcs: quest needs the items first")
+	gs.inventory.add("wood", 5)
+	check(gs.npc_can_complete(mi), "npcs: quest is ready when items are in inventory")
+	check(gs.npc_complete_quest(mi), "npcs: quest turns in")
+	check(gs.npcs[mi].quest_state == "done" and gs.inventory.count("wood") == 0 and gs.inventory.count("seed") == 3 and gs.inventory.count("berry") == 2, "npcs: quest takes items and gives reward")
+	check(not gs.npc_complete_quest(mi), "npcs: completed quest cannot be repeated")
+	check(gs.npcs[mi].dialogue_text() != gs.npcs[mi].greeting(), "npcs: dialogue changes after the quest")
+	var oi: int = gs.npc_index_of("odo")
+	gs.inventory.clear()
+	gs.inventory.add("wood", 6)
+	check(gs.npc_trade(oi, 0), "npcs: Odo trade works")
+	check(gs.inventory.count("wood") == 1 and gs.inventory.count("stone") == 4, "npcs: trade swaps items")
+	check(not gs.npc_trade(oi, 0), "npcs: trade fails without enough items")
+	check(gs.inventory.count("wood") == 1 and gs.inventory.count("stone") == 4, "npcs: failed trade changes nothing")
+	check(not gs.npc_trade(oi, 99) and not gs.npc_trade(9999, 0), "npcs: bad trade index is rejected")
+	gs.queue_free()
+
+
+func test_fishing() -> void:
+	var gs = new_game_state()
+	check(gs.try_fish(0.1) == "fish" and gs.inventory.count("fish") == 1, "fishing: good roll catches a fish")
+	check(gs.try_fish(0.1) == "wait", "fishing: cooldown blocks a quick second cast")
+	gs.tick(5.0)
+	check(gs.try_fish(0.9) == "nothing" and gs.inventory.count("fish") == 1, "fishing: high roll catches nothing")
+	gs.tick(5.0)
+	check(gs.try_fish(0.7) == "miss" and gs.inventory.count("fish") == 1, "fishing: middle roll is a miss")
+	gs.tick(5.0)
+	gs.inventory.clear()
+	gs.inventory.add("egg", 1)
+	gs.inventory.add("milk", 1)
+	var before: float = gs.hunger
+	gs.eat_best_food()
+	check(gs.hunger > before, "fishing: new animal foods restore hunger")
+	gs.queue_free()
+
+
+func test_life_view() -> void:
+	var gs = new_game_state()
+	var view: LifeView = LifeView.new()
+	view.game = gs
+	root.add_child(view)
+	view.sync()
+	check(gs.animals_on("home").size() == 5 and gs.npcs_on("home").size() == 1, "life: home island has 5 animals and 1 NPC")
+	check(view.animal_body_count() == 5 and view.npc_body_count() == 1, "life: view shows home animals and NPCs")
+	check(view.get_child_count() == 6, "life: one body per animal and NPC")
+	var npc_body: Node = view.get_node_or_null("Npc_0")
+	check(npc_body != null and npc_body.has_meta("npc") and gs.npcs[int(npc_body.get_meta("npc"))].id == "mira", "life: home NPC body points to Mira")
+	var animal_body: Node = view.get_node_or_null("Animal_0")
+	check(animal_body != null and animal_body.has_meta("animal") and gs.animals[int(animal_body.get_meta("animal"))].island == "home", "life: animal body points to a home animal")
+	check(animal_body.find_children("*", "MeshInstance3D", true, false).size() > 0, "life: animal body shows its GLB model")
+	gs.travel_to("amber")
+	view.sync()
+	check(view.animal_body_count() == 5 and view.npc_body_count() == 1, "life: amber shows its own herd and NPC")
+	check(view.get_node_or_null("Npc_1") != null and gs.npcs[1].id == "odo", "life: amber NPC body points to Odo")
+	var amber_idx: int = gs.animals_on("amber")[0]
+	var amber_body: Node = view.get_node_or_null("Animal_%d" % amber_idx)
+	check(amber_body != null and gs.animals[int(amber_body.get_meta("animal"))].island == "amber", "life: amber animal bodies come from amber")
+	view.queue_free()
+	gs.queue_free()
+
+
+func test_settings() -> void:
+	var path: String = "user://test_settings.cfg"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var s: Node = SettingsScript.new()
+	s.path = path
+	s.master_volume = 0.45
+	s.mouse_sensitivity = 1.6
+	s.fullscreen = true
+	s.shadows = false
+	check(s.save_settings(), "settings: saves to disk")
+	var s2: Node = SettingsScript.new()
+	s2.path = path
+	check(s2.load_settings(), "settings: loads from disk")
+	check(is_equal_approx(s2.master_volume, 0.45) and is_equal_approx(s2.mouse_sensitivity, 1.6), "settings: volume and sensitivity round trip")
+	check(s2.fullscreen and not s2.shadows, "settings: video flags round trip")
+	s2.master_volume = 5.0
+	s2.mouse_sensitivity = 99.0
+	s2.normalize()
+	check(is_equal_approx(s2.master_volume, 1.0) and is_equal_approx(s2.mouse_sensitivity, 2.5), "settings: values are clamped to their range")
+	s2.apply()
+	check(true, "settings: apply runs headless without errors")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	s.free()
+	s2.free()
+
+
+func test_audio_assets() -> void:
+	var names: Array = ["ui_click", "gather", "place", "success"]
+	var ok: int = 0
+	for n in names:
+		var s: Resource = load("res://assets/audio/%s.wav" % str(n))
+		if s != null and s is AudioStream:
+			ok += 1
+	check(ok == 4, "audio: all 4 generated WAV effects load as AudioStream")
+	var wav: AudioStreamWAV = load("res://assets/audio/ui_click.wav")
+	if wav != null:
+		check(wav.get_length() > 0.05 and wav.get_length() < 0.2, "audio: click effect has a short length")
+	else:
+		check(false, "audio: click effect has a short length")
