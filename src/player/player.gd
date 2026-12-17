@@ -95,7 +95,6 @@ func _physics_process(delta: float) -> void:
 
 	var input: Vector2 = touch_move
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		input.x += 0.0
 		input.y -= 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		input.y += 1.0
