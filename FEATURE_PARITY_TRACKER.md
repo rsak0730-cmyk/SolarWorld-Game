@@ -50,7 +50,7 @@ Legend: **Done** = built and tested. **Partial** = part works. **Not done** = mi
 | Save | Cold-relaunch test on Android | Not done | |
 | Audio | Sound effects | Partial | 4 generated WAV effects (click, gather, place, success); no music, ambience or animal sounds |
 | Android | Touch controls | Partial | Joystick and drag look; no dedicated touch button for Interact added beyond the HUD bar; not device-tested |
-| Android | APK export | Partial | Debug APK exported and checked for the earlier 78-check slice; not rebuilt after the new features |
+| Android | APK export | Partial | Debug APK rebuilt with the new features (26.7 MiB, arm64-v8a, v2/v3 signed, 22 GLB + 4 WAV inside); not installed or run on a device |
 | QA | Unit/integration tests | Done | 195 checks |
 | QA | Headless menu/travel/dialogue flow check | Done | Temporary scene drove title, start, travel, dialogue, pause, settings, save, continue, main menu |
 | QA | Device performance/emulator tests | Not done | No Android device in this environment |

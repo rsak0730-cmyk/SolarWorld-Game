@@ -16,14 +16,16 @@ Steps:
    `export/android/java_sdk_path`, `export/android/android_sdk_path`.
 4. Run `godot --headless --path . --export-debug "Android" build/SolarWorld.apk`.
 
-Result: exit code 0. `SolarWorld.apk` (27.6 MB) was aligned, signed with the
-debug key, and verified with `apksigner` (v2/v3 signatures) and `aapt2`
-(package `com.rsak0730.solarworld`, arm64-v8a, version 0.1.0).
+Result: exit code 0. `build/SolarWorld.apk` (28,029,562 bytes, 26.7 MiB)
+was aligned, signed with the debug key, and verified with `apksigner` (v2 and
+v3 signatures) and `aapt2` (package `com.rsak0730.solarworld`, arm64-v8a,
+version 0.1.0). The APK contains 22 GLB models and 4 WAV effects.
 
 Checksum of the local artifact:
-`c5333fcabe1ba96b9dcd016924bcfff2e1fa5673c18abeacf9ba4655433861ad`
+`6c31b7a35fbea3197868ddf94d5dd8ef32ee8d2326ffb5920c29603161ed3c41`
 
-The APK is not committed to git (see `.gitignore`).
+The APK is not committed to git (see `.gitignore`). This build includes the
+four islands, animals, NPCs, menus, settings and audio.
 
 Not verified: installation and launch on a real device or emulator. No device
 was available in this environment.

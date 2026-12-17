@@ -16,7 +16,7 @@ No milestone below M12 is fully complete yet; each has working, tested parts.
 | M8 | NPCs and progression | **Partial** (4 villagers, dialogue, one quest each, barter trades, saved quest states; no reputation, branching or quest chains) |
 | M9 | Additional activities | **Partial** (shore fishing with cooldown; no minigame or events) |
 | M10 | Art and audio production | **Partial** (22 GLB models including animals and NPCs, 4 generated WAV sound effects, coded UI; no textures, animations, character model, music or ambient sound) |
-| M11 | Android optimization and QA | **Partial** (low-poly models, opaque shared materials, shadows toggle, debug APK verified for the earlier slice; no device run, profiling or rebuilt APK) |
+| M11 | Android optimization and QA | **Partial** (low-poly models, opaque shared materials, shadows toggle, debug APK rebuilt with the new features and checked statically; no device run or profiling) |
 | M12 | Release preparation | **Partial** (menu, settings, versioned save v3 with migration, docs, CI; no release signing, AAB, store listing or playtest) |
 
 ## Next steps

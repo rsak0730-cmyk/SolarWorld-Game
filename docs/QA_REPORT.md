@@ -15,8 +15,8 @@ Environment: Linux x86_64 cloud VM, no display, no GPU, no audio device, no Andr
 | Headless test suite | `godot --headless --path . -s res://tests/run_tests.gd` | **195 passed, 0 failed** |
 | Main scene smoke test | `godot --headless --path . --quit-after 180` | Exit 0, no script errors |
 | Flow check (temporary scene) | Instantiate `main.tscn`, drive menu, start, travel, dialogue, pause, settings, save, continue | Exit 0; see below |
-| Android debug export | `godot --headless --path . --export-debug "Android" build/SolarWorld.apk` | Verified earlier for the 78-check slice only; not rebuilt after the new features |
-| APK signature / manifest | `apksigner verify`, `aapt2 dump badging` | Earlier debug APK: debug key OK, `com.rsak0730.solarworld`, arm64-v8a |
+| Android debug export | `godot --headless --path . --export-debug "Android" build/SolarWorld.apk` | Exit 0 after the new features; 28,029,562 bytes (26.7 MiB) |
+| APK signature / manifest | `apksigner verify --verbose`, `aapt2 dump badging`, `unzip -l` | v2 and v3 signatures verify; `com.rsak0730.solarworld` 0.1.0, arm64-v8a; 22 GLB and 4 WAV inside |
 
 ## What the test suite covers
 
@@ -52,17 +52,26 @@ Environment: Linux x86_64 cloud VM, no display, no GPU, no audio device, no Andr
 - New Game again after visiting other islands: `island=home life=6 playing=true`.
 - Earlier flow run also covered settings open/back (pause -> settings -> pause), save to disk, Continue enabled and resuming play.
 
+## Remote check (downloaded `main` after the push)
+
+- 22 GLB and 4 WAV files present; SHA-256 hashes match the local generated files.
+- `--import` exit 0; test suite **195 passed, 0 failed**; main scene smoke exit 0 with 0 error lines.
+- GitHub Actions run for commit `d869ffa` concluded success.
+
 ## What was NOT verified
 
 - Anything on a screen: main menu layout, HUD layout, island looks, animal and
   NPC models, dialogue panel, day/night colours. Only headless runs were done.
 - Sound output: the WAV files import and load, and the play calls run without
   errors, but nothing was heard (no audio device).
-- Installation and launch on a real Android device or emulator. The APK was
-  not rebuilt after the new features, and touch feel or frame rate is unknown.
+- Installation and launch on a real Android device or emulator. The debug APK
+  was rebuilt with the new features and checked statically (signature, manifest,
+  bundled assets), but it was not installed or run; touch feel and frame rate
+  are unknown.
 - Long sessions, memory use, battery use, accessibility.
 
 ## Android export
 
-An earlier debug APK was exported and checked. See [ANDROID_BUILD.md](ANDROID_BUILD.md).
-It must be rebuilt before device testing of the new features.
+A debug APK was exported with the new features and checked statically (signature,
+manifest, 22 GLB models and 4 WAV effects inside). See [ANDROID_BUILD.md](ANDROID_BUILD.md).
+It has not been installed or launched on a device.
