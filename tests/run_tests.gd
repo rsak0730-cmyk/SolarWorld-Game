@@ -197,7 +197,7 @@ func test_save_load() -> void:
 	check(is_equal_approx(gs2.energy.stored, 12.5), "save: stored power restored")
 	check(gs2.farm_plots.size() == 1 and gs2.farm_plots[0].crop == "wheat", "save: crop restored")
 	check(is_equal_approx(gs2.farm_plots[0].growth, gs.farm_plots[0].growth), "save: crop growth restored")
-	check(gs2.machines.size() == 1 and gs.machines[0].kind == "mill", "save: machine restored")
+	check(gs2.machines.size() == 1 and gs2.machines[0].kind == "mill", "save: machine restored")
 	check(gs2.machines[0].collect("flour", 1) == 1, "save: machine output restored")
 	check(gs2.unlocked_stations.has("smelter"), "save: station unlocks restored")
 	check(gs2.discovered.get("north_isle", false), "save: exploration restored")
@@ -272,7 +272,7 @@ func test_gameplay_integration() -> void:
 
 
 func test_models() -> void:
-	var names: Array = ["tree", "rock", "ore_rock", "bush", "fiber_plant", "solar_panel", "wind_turbine", "battery", "farm_plot", "fence", "wheat_sprout", "wheat_crop", "workbench", "smelter", "mill", "oven", "sunfowl", "skydeer", "npc_mira", "npc_odo", "npc_sena", "npc_taro"]
+	var names: Array = ["tree", "rock", "ore_rock", "bush", "fiber_plant", "solar_panel", "wind_turbine", "battery", "farm_plot", "fence", "wheat_sprout", "wheat_crop", "workbench", "smelter", "mill", "oven", "sunfowl", "skydeer", "npc_mira", "npc_odo", "npc_sena", "npc_taro", "airship", "cottage", "greenhouse", "solar_lantern", "solar_flower", "solar_tree", "sun_bench", "solar_fountain"]
 	var missing: Array = []
 	var mesh_total: int = 0
 	for n in names:
@@ -282,8 +282,8 @@ func test_models() -> void:
 			continue
 		mesh_total += inst.find_children("*", "MeshInstance3D", true, false).size()
 		inst.free()
-	check(missing.is_empty(), "models: all 22 GLB models load from assets/models")
-	check(mesh_total >= 120, "models: GLB models contain mesh parts (found %d)" % mesh_total)
+	check(missing.is_empty(), "models: all 30 GLB models load from assets/models")
+	check(mesh_total >= 250, "models: GLB models contain mesh parts (found %d)" % mesh_total)
 	var turbine: Node3D = ModelLibrary.spawn("wind_turbine")
 	var rotor: Node3D = null
 	if turbine != null:
@@ -302,6 +302,29 @@ func test_models() -> void:
 		panel_parts = panel.find_children("*", "MeshInstance3D", true, false).size()
 		panel.free()
 	check(panel_parts >= 8, "models: solar panel has frame, cells, pole and controls")
+	var airship_parts: int = 0
+	var airship_rotor: bool = false
+	var airship: Node3D = ModelLibrary.spawn("airship")
+	if airship != null:
+		airship_parts = airship.find_children("*", "MeshInstance3D", true, false).size()
+		airship_rotor = airship.find_child("Rotor", true, false) != null
+		airship.free()
+	check(airship_parts >= 40 and airship_rotor, "models: airship has envelope, hull, wings, solar cells and a Rotor (%d parts)" % airship_parts)
+	var style_ok: bool = true
+	for n in ["cottage", "greenhouse", "solar_tree", "solar_fountain"]:
+		var inst: Node3D = ModelLibrary.spawn(str(n))
+		if inst == null or inst.find_children("*", "MeshInstance3D", true, false).size() < 12:
+			style_ok = false
+		if inst != null:
+			inst.free()
+	check(style_ok, "models: solar-punk buildings and plants have full part sets")
+	var foliage_pods: int = 0
+	var pod_tree: Node3D = ModelLibrary.spawn("tree")
+	if pod_tree != null:
+		for c in pod_tree.find_children("SunPod*", "MeshInstance3D", true, false):
+			foliage_pods += 1
+		pod_tree.free()
+	check(foliage_pods >= 3, "models: trees carry glowing sun pods")
 	check(not ModelLibrary.has_model("does_not_exist") and ModelLibrary.spawn("does_not_exist") == null, "models: missing model returns null")
 
 
@@ -387,6 +410,10 @@ func test_island_biomes() -> void:
 		check(res > 20 and model_nodes == res, "island: %s builds %d resource nodes, all with GLB models" % [str(id), res])
 		check(has_water_node == want_water, "island: %s water setting matches its data" % str(id))
 		check(isl.get_node_or_null("Terrain") != null and isl.get_node_or_null("TerrainBody") != null, "island: %s has terrain and collision" % str(id))
+		check(isl.get_node_or_null("Underside") != null and isl.get_node_or_null("Underside").get_node_or_null("RockRoot") != null, "island: %s has a floating rock underside" % str(id))
+		var decor_count: int = isl.find_children("Decor_*", "Node3D", true, false).size()
+		check(decor_count >= 30, "island: %s has solar-punk decor around the spawn (%d pieces)" % [str(id), decor_count])
+		check(isl.find_children("Decor_airship*", "Node3D", true, false).size() == 1 and isl.find_children("Decor_cottage*", "Node3D", true, false).size() == 1 and isl.find_children("Decor_greenhouse*", "Node3D", true, false).size() == 1, "island: %s shows a docked airship, cottage and greenhouse" % str(id))
 		check(isl.spawn_point().y > 0.0, "island: %s has a spawn point above ground" % str(id))
 		isl.free()
 	var home: Island = Island.new()
@@ -507,6 +534,7 @@ func test_life_view() -> void:
 	var animal_body: Node = view.get_node_or_null("Animal_0")
 	check(animal_body != null and animal_body.has_meta("animal") and gs.animals[int(animal_body.get_meta("animal"))].island == "home", "life: animal body points to a home animal")
 	check(animal_body.find_children("*", "MeshInstance3D", true, false).size() > 0, "life: animal body shows its GLB model")
+	check(view.find_children("NameTag", "Label3D", true, false).size() == 6, "life: each animal and NPC has a floating name tag")
 	gs.travel_to("amber")
 	view.sync()
 	check(view.animal_body_count() == 5 and view.npc_body_count() == 1, "life: amber shows its own herd and NPC")
