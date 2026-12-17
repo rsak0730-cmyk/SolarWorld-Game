@@ -8,8 +8,9 @@ var game: Node = null
 var world: Island = null
 var _signature: String = ""
 var _built: bool = false
-var _animal_nodes: Array = []  # [{body, index}]
-var _npc_nodes: Array = []     # [{body, index}]
+var _time: float = 0.0
+var _animal_nodes: Array = []  # [{body, index, model}]
+var _npc_nodes: Array = []     # [{body, index, model}]
 
 
 func _ready() -> void:
@@ -61,8 +62,9 @@ func _rebuild(island_id: String) -> void:
 			model.scale = Vector3(size, size, size)
 			body.add_child(model)
 		body.add_child(_sphere_shape(0.5 * size + 0.15))
+		body.add_child(_name_tag(a.display_name(), 1.55 * size + 0.35))
 		add_child(body)
-		_animal_nodes.append({"body": body, "index": i})
+		_animal_nodes.append({"body": body, "index": i, "model": model})
 	for i in game.npcs.size():
 		var n: Npc = game.npcs[i]
 		if n.island != island_id:
@@ -76,8 +78,9 @@ func _rebuild(island_id: String) -> void:
 			body.add_child(model)
 		body.rotation.y = atan2(-n.x, -n.z)
 		body.add_child(_capsule_shape())
+		body.add_child(_name_tag(n.display_name(), 2.3))
 		add_child(body)
-		_npc_nodes.append({"body": body, "index": i})
+		_npc_nodes.append({"body": body, "index": i, "model": model})
 
 
 func _sphere_shape(radius: float) -> CollisionShape3D:
@@ -97,6 +100,21 @@ func _capsule_shape() -> CollisionShape3D:
 	col.shape = cap
 	col.position.y = 0.9
 	return col
+
+
+func _name_tag(text: String, height: float) -> Label3D:
+	## Floating name tag so animals and villagers are easy to find on a phone.
+	var label: Label3D = Label3D.new()
+	label.name = "NameTag"
+	label.text = text
+	label.font_size = 40
+	label.pixel_size = 0.006
+	label.outline_size = 12
+	label.outline_modulate = Color(0.09, 0.13, 0.10, 0.92)
+	label.modulate = Color(1.0, 0.95, 0.74)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = Vector3(0, height, 0)
+	return label
 
 
 func _ground_y(x: float, z: float) -> float:
@@ -123,5 +141,15 @@ func _refresh_positions() -> void:
 		body.position = Vector3(n.x, _ground_y(n.x, n.z), n.z)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_time += delta
 	_refresh_positions()
+	# Small idle bobbing makes the low-poly animals and villagers feel alive.
+	for e in _animal_nodes:
+		var model: Node3D = e.get("model")
+		if model != null and is_instance_valid(model):
+			model.position.y = sin(_time * 2.4 + float(int(e["index"])) * 1.7) * 0.035
+	for e in _npc_nodes:
+		var npc_model: Node3D = e.get("model")
+		if npc_model != null and is_instance_valid(npc_model):
+			npc_model.position.y = sin(_time * 1.5 + float(int(e["index"]))) * 0.015
