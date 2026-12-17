@@ -47,7 +47,7 @@ Environment: Linux x86_64 cloud VM, no display, no GPU, no audio device, no Andr
 - New Game: playing, unpaused, `life=6` (5 animals + 1 NPC on home), home has water.
 - Travel via HUD to amber: `island=amber life=6 water=false player_world=true npc=true animals=5`.
 - Dialogue with Odo and accept quest: `quest_state=active panel=true`.
-- Travel to mistfall: `island=home`? No: `island=mistfall water=true life=6`.
+- Travel to mistfall: `island=mistfall water=true life=6`.
 - Pause > Main Menu: `mode=title paused=true playing=false`.
 - New Game again after visiting other islands: `island=home life=6 playing=true`.
 - Earlier flow run also covered settings open/back (pause -> settings -> pause), save to disk, Continue enabled and resuming play.
