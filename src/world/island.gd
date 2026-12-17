@@ -158,6 +158,43 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 	node.name = kind
 	node.position = pos
 	node.set_meta("resource", {"kind": kind, "item": info["item"], "amount": int(info["amount"])})
+	var model: Node3D = ModelLibrary.spawn(kind)
+	if model != null:
+		model.name = "Model"
+		# Random yaw and size so the forest does not look stamped.
+		model.rotation.y = _rng.randf() * TAU
+		var s: float = _rng.randf_range(0.88, 1.18)
+		model.scale = Vector3(s, s, s)
+		node.add_child(model)
+	else:
+		_add_resource_fallback(node, kind, info)
+	node.add_child(_resource_shape(kind))
+	add_child(node)
+
+
+func _resource_shape(kind: String) -> CollisionShape3D:
+	var col: CollisionShape3D = CollisionShape3D.new()
+	match kind:
+		"tree":
+			var box: BoxShape3D = BoxShape3D.new()
+			box.size = Vector3(0.8, 3.0, 0.8)
+			col.shape = box
+			col.position.y = 1.5
+		"rock", "ore_rock":
+			var sph: SphereShape3D = SphereShape3D.new()
+			sph.radius = 0.9
+			col.shape = sph
+			col.position.y = 0.5
+		_:
+			var bshape: SphereShape3D = SphereShape3D.new()
+			bshape.radius = 0.7
+			col.shape = bshape
+			col.position.y = 0.45
+	return col
+
+
+func _add_resource_fallback(node: Node3D, kind: String, info: Dictionary) -> void:
+	## Simple primitives, used only when a GLB model is missing.
 	var mesh: MeshInstance3D = MeshInstance3D.new()
 	var col: CollisionShape3D = CollisionShape3D.new()
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -209,7 +246,6 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			col.position.y = 0.45
 	node.add_child(mesh)
 	node.add_child(col)
-	add_child(node)
 
 
 func _build_floating_islands() -> void:

@@ -6,6 +6,7 @@ const HudScript: GDScript = preload("res://src/ui/hud.gd")
 
 var world: Island
 var player: Player
+var building_view: BuildingView
 var hud: CanvasLayer
 
 
@@ -28,6 +29,11 @@ func _ready() -> void:
 	player.global_position = Vector3(float(Game.player_pos[0]), float(Game.player_pos[1]) + 1.0, float(Game.player_pos[2]))
 	player.yaw = Game.player_yaw
 	player.set_first_person(Game.first_person)
+
+	building_view = BuildingView.new()
+	building_view.name = "Buildings"
+	building_view.game = Game
+	add_child(building_view)
 
 	hud = HudScript.new()
 	hud.name = "HUD"
